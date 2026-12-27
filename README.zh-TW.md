@@ -4,6 +4,12 @@
 
 公司附近的餐廳、小吃、咖啡茶飲及甜點探索工具。FastAPI + Jinja2 + 原生 JavaScript + SQLite，只在本機使用，網址是 `http://127.0.0.1:8002`。
 
+![查詢結果](docs/results.png)
+
+![在地圖上圈選區域](docs/area-map.png)
+
+截圖是示範模式，店家、評分和區域都是虛構的。
+
 ## 啟動（Windows PowerShell）
 
 ```powershell

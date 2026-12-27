@@ -7,6 +7,12 @@ menus and prices, and uses an AI step to fill in what the crawler could not find
 
 FastAPI, Jinja2, plain JavaScript and SQLite. Runs on your own machine.
 
+![Shops found in the area, sorted by rating and number of reviews](docs/results.png)
+
+![Drawing the area to search on a map](docs/area-map.png)
+
+Both screenshots are demo mode: the shops, ratings and area are made up.
+
 ## The AI part
 
 Lunch prices are mostly in photos of menus and in blog posts, so a crawler alone misses them.
