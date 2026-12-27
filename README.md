@@ -1,5 +1,7 @@
 # Food Finder
 
+[![Tests](https://github.com/allweis4u/food-finder/actions/workflows/tests.yml/badge.svg)](https://github.com/allweis4u/food-finder/actions/workflows/tests.yml)
+
 [繁體中文](README.zh-TW.md)
 
 A local web app for deciding where to eat near work in Taiwan. It keeps its own list of shops,

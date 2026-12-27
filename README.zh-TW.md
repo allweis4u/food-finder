@@ -1,5 +1,7 @@
 # 巷口 Food Finder
 
+[![Tests](https://github.com/allweis4u/food-finder/actions/workflows/tests.yml/badge.svg)](https://github.com/allweis4u/food-finder/actions/workflows/tests.yml)
+
 [English](README.md)
 
 公司附近的餐廳、小吃、咖啡茶飲及甜點探索工具。FastAPI + Jinja2 + 原生 JavaScript + SQLite，只在本機使用，網址是 `http://127.0.0.1:8002`。
