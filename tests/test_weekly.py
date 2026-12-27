@@ -172,5 +172,6 @@ def test_schedule_runs_weekly_and_retries_failures(job,monkeypatch):
 def test_history_page_and_demo_mode(tmp_path):
     settings = Settings(_env_file=None,database_path=str(tmp_path/'d.sqlite3'),google_places_api_key='',google_maps_browser_key='')
     with TestClient(create_app(settings)) as client:
-        assert '每週更新' in client.get('/history').text
+        assert '每週更新' in client.get('/history?tab=settings').text
+        assert '沒有符合的紀錄' in client.get('/history?kind=沒有這種').text
         assert client.post('/api/weekly-update').status_code == 409

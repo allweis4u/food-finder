@@ -4,11 +4,13 @@
 
 公司附近的餐廳、小吃、咖啡茶飲及甜點探索工具。FastAPI + Jinja2 + 原生 JavaScript + SQLite，只在本機使用，網址是 `http://127.0.0.1:8002`。
 
+![問助理：查了什麼、結論和兩家店](docs/assistant.png)
+
 ![查詢結果](docs/results.png)
 
 ![在地圖上圈選區域](docs/area-map.png)
 
-截圖是示範模式：店家和評分是虛構的，地圖是預設的範例區域（台中勤美附近）。
+截圖裡的店家和評分都是虛構的，地圖是預設的範例區域（台中勤美附近）。
 
 ## 啟動（Windows PowerShell）
 
@@ -22,6 +24,33 @@ Copy-Item .env.example .env
 未設定 Places 金鑰時，自動進入虛構示範模式，包含示範區域及店家，可操作掃描、篩選與抽選。預設中心為台中勤美附近，**不代表你的公司地址**。請將 `.env` 的 `DEFAULT_LAT`、`DEFAULT_LNG` 改成公司座標，再重新啟動。既有區域位置不會隨設定改動。
 
 Linux/macOS 使用 `.venv/bin/python`。本程式使用單一工作程序的記憶體及工作鎖，**不要使用 uvicorn 多 workers 或多容器共用資料庫**。
+
+## 問助理
+
+`/ask` 可以直接用說的找店，例如「300 公尺內有什麼 150 元以內的麵」，也能接著追問。先在自己的電腦開啟助理（要裝好並登入 [Claude Code](https://code.claude.com/docs/zh-TW/overview)），視窗關掉就停：
+
+```powershell
+python assistant_worker.py
+```
+
+助理查的是你存的店家清單，剛裝好時是空的。想先用虛構店家試，照 [evals/README.md](evals/README.md) 開評測網站，再設 `FOOD_API=http://127.0.0.1:18002` 執行上面那行。
+
+反覆呼叫工具的流程由 Claude Code 執行；工具、MCP 介面、排隊、答案核對和評測在這個專案裡。運作方式：
+
+1. `assistant_worker.py` 領走問題，交給已登入的 `claude`。用幾個工具、查幾次、要不要放寬條件，由模型自己決定。
+2. 模型只有三個唯讀工具：`search_shops`、`get_shop`、`catalog_overview`（`app/tools.py`）。它不能上網、讀檔或執行指令。
+3. 工具在網站上執行，所以網站知道這一題查到哪些店、哪些金額。答案推薦了沒查到的店，或寫了資料裡沒有的金額，會退回重寫一次；再不對就不顯示文字，只列店家資料（`app/assistant.py`）。
+4. 頁面上的店名、價格和距離直接來自資料庫，不用模型寫的。
+
+金額以外的描述沒有逐句核對，例如「比較特別」是模型的看法。預設只查圈選的區域。訪客不能使用。
+
+同一組工具也能接到其他支援 MCP 的 AI：
+
+```powershell
+claude mcp add food -- python /path/to/food-finder/food_mcp.py
+```
+
+評測題目、結果和限制見 [evals/README.md](evals/README.md)。
 
 ## Google 設定
 
@@ -55,6 +84,12 @@ Nearby Search 使用明確 field mask，包含 `rating`、`userRatingCount`、`c
 - 未連線、未登入或關閉時跳過，不會在登入後自動補跑。登入檢查無法預測額度及模型是否可用。模型執行失敗會保留一般抓取結果，暫停 AI 5 分鐘。服務重啟不會重播未完成的 AI 工作。
 
 #### 選一種 AI 連線方式
+
+已登入 `claude` 或 `codex` 時，執行下面這行會排入一批（預設 10 家）缺菜單、照片或餐費的店，做完就結束。每週更新不會做這件事。
+
+```powershell
+python price_review_worker.py --once
+```
 
 1. 在 Docker 內使用 AI，執行以下指令。首次登入需在自己的裝置完成 Codex 授權，登入保留在該主機的獨立 volume。若無法使用裝置授權，可改用主機方式。
 

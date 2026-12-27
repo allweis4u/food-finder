@@ -2,6 +2,7 @@
   <a class="brand" href="/"><span class="brandmark" aria-hidden="true">巷</span><span>巷口 <small>FOOD FINDER</small></span></a>
   <nav aria-label="主選單">
     <a class="nav" href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>本機店家</a>
+    <a class="nav" href="/ask" {% if request.url.path == '/ask' %}aria-current="page"{% endif %}>問助理</a>
     <a class="nav" id="areasNav" href="/explore#areas" {% if request.url.path == '/explore' %}aria-current="page"{% endif %}>我的區域 <span id="areaCount">{{ area_count }}</span></a>
     <a class="nav" href="/history" {% if request.url.path == '/history' %}aria-current="page"{% endif %}>抓取紀錄</a>
   </nav>

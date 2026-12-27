@@ -36,6 +36,8 @@ class Selection(BaseModel):
     menu: int = -1
     venue: int = -1
     image_price: bool = False
+    menu_image: int = -1
+    venue_image: int = -1
 
 
 def normalized(value):
@@ -49,17 +51,39 @@ def allowed(url):
         and not re.search(r'/(reel|videos?|shorts)/',url,re.I))
 
 
+DIGITS = str.maketrans('一二三四五六七八九','123456789')
+
+
+def bare(name):
+    """店名只留文字和數字：「小食堂-示範店」和「小食堂示範店」是同一家。"""
+    return re.sub(r'[\W_]','',normalized(name))
+
+
+def sections(text):
+    # 「示範路二段」和「示範路2段」都有人寫。只換「段」前面那個字，路名裡的數字不動。
+    return re.sub(r'[一二三四五六七八九](?=段)',lambda m: m[0].translate(DIGITS),text)
+
+
 def branch(soup, target):
-    name = normalized(target['name'])
-    address = re.sub(r'^\d{3,6}', '', normalized(target['address']))
-    address = re.sub(r'號(?:[一二三四五六七八九十\d]+樓.*)?$', '號',address)
+    """頁面是不是這間分店：標題有店名，內文有同一個城市、同一條路、同一個門牌。
+
+    食記很少把「台中市中區範例里」寫全，所以不要求整串地址一字不差；門牌一定要對，
+    同一條路上的另一間分店不能混進來。
+    """
     title = normalized(soup.title.get_text() if soup.title else '')
-    if not name or name not in title or re.search(r'懶人包|精選|盤點|\d+家',title):
+    if not bare(target['name']) or bare(target['name']) not in bare(title) or re.search(r'懶人包|精選|盤點|\d+家',title):
         return None
-    if not re.search(r'[路街段巷弄].*\d號$',address):
+    address = sections(re.sub(r'^\d{3,6}','',normalized(target['address'])))
+    found = re.match(r'(?:(.{2})[市縣])?(?:.{1,3}?[區鄉鎮市])?(?:.{1,3}?里)?(?:\d+鄰)?(.+?[路街段巷弄])(\d+(?:[之-]\d+)?)(?:[、,~]\d+)*號',address)
+    if not found:
         return None
+    city,road,number = found.groups()
     text = soup.get_text(' ',strip=True)
-    if address not in normalized(text):
+    flat = sections(normalized(text))
+    if city and city not in flat:
+        return None
+    # 門牌後面不能再接數字或「之」：1 號不是 13 號，也不是 1 之 2 號。
+    if not re.search(re.escape(road)+re.escape(number).replace('之','[之-]')+r'(?:[、,~]\d+)*號(?!之)',flat):
         return None
     return text
 
@@ -84,6 +108,34 @@ def coordinates(soup,target,url):
 
 
 ERRORS = (OSError,ValueError,httpx.HTTPError,httpx.InvalidURL,Image.DecompressionBombError)
+
+
+PICTURES = 6          # 每頁最多給 AI 看幾張
+SMALL = 900           # 給 AI 挑的縮圖邊長；存檔用的是另一份較大的
+
+
+async def gallery(client,soup,url,page):
+    """把內文的大圖抓下來給 AI 看著挑。以前要它憑網址猜哪張是菜單，猜不中就沒有圖。"""
+    links = []
+    for img in soup.select('img'):
+        src = next((img.get(k) for k in ('data-src','data-lazy-src','data-original','src') if img.get(k)),'')
+        src = urljoin(url,src)
+        if (allowed(src) and src not in links and not re.search(r'logo|icon|avatar|banner|sprite|\.(svg|gif)(\?|$)',src,re.I)
+                and not (str(img.get('width','')).isdigit() and int(img['width'])<200)):
+            links.append(src)
+    async def load(src):
+        try:
+            raw,final = await crawler.public_get(client,src,12_000_000)
+            if not allowed(final):
+                return None
+            large = await asyncio.to_thread(crawler.jpeg_image,raw,1800)
+            small = await asyncio.to_thread(crawler.jpeg_image,base64.b64decode(large),SMALL)
+            return large,small
+        except ERRORS:
+            return None
+    # 前面幾張常是版面圖，多抓一些再取前幾張成功的。
+    found = [x for x in await asyncio.gather(*(load(src) for src in links[:PICTURES*2])) if x and len(x[1])>24_000]
+    page['pictures'],page['images'] = [x[0] for x in found[:PICTURES]],[x[1] for x in found[:PICTURES]]
 
 
 async def collect(sources,target,pages):
@@ -122,6 +174,8 @@ async def collect(sources,target,pages):
                             page[field] = image
                     except ERRORS:
                         continue
+                if {'menu','venue'} & set(target['needs']):
+                    await gallery(client,soup,url,page)
             except ERRORS:
                 continue
     return pages
@@ -157,6 +211,10 @@ def changes_for(target,pages,pick,original):
     primary=None
     def get(i):
         return pages[i] if 0<=i<len(pages) else {}
+    for kind,i,n in [('menu',pick.menu,pick.menu_image),('venue',pick.venue,pick.venue_image)]:
+        pictures=get(i).get('pictures') or []
+        if 0<=n<len(pictures):
+            pages[i][kind]=pictures[n]
     for kind,i in [('menu',pick.menu),('venue',pick.venue)]:
         page=get(i)
         if kind not in target['needs'] or not page.get(kind) or page.get('saved'):

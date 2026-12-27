@@ -1,4 +1,6 @@
 const weeklyMessage = document.querySelector('#weeklyMessage');
+// 訊息寫在按鈕自己那一區：待確認和每週更新分開收合，寫到收起來的那邊會看不到。
+const messageFor = button => button.closest('.settings').querySelector('[role=status]');
 async function weeklySend(button, url, options, done) {
   button.disabled = true;
   try {
@@ -6,7 +8,7 @@ async function weeklySend(button, url, options, done) {
     if (!response.ok) throw new Error((await response.json()).detail || '操作失敗，請稍後再試。');
     done();
   } catch (error) {
-    weeklyMessage.textContent = error.message;
+    messageFor(button).textContent = error.message;
     button.disabled = false;
   }
 }

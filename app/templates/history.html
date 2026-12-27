@@ -3,35 +3,72 @@
 {% block head %}<link rel="stylesheet" href="/static/catalog.css"><link rel="stylesheet" href="/static/history.css">{% endblock %}
 {% block content %}
 <main class="history">
-  <section class="intro"><h1>抓取紀錄</h1>
-    <form><label>統計月份 <select name="month" onchange="this.form.submit()">
+  <section class="intro"><h1>抓取紀錄</h1></section>
+  <nav class="tabs" aria-label="抓取紀錄分類">
+    <a href="/history" {% if tab=='runs' %}aria-current="page"{% endif %}>抓取紀錄</a>
+    <a href="/history?tab=settings" {% if tab=='settings' %}aria-current="page"{% endif %}>每週更新與設定{% if weekly.suspect %} <b>{{ weekly.suspect|length }}</b>{% endif %}</a>
+  </nav>
+  {% if tab=='runs' %}
+  <form class="run-filters">
+    <label>月份 <select name="month" onchange="this.form.submit()">
       {% for m in months %}<option value="{{ m }}" {% if month==m %}selected{% endif %}>{{ m }}{{ ' · 本月' if m==current else '' }}</option>{% endfor %}
-    </select></label><noscript><button>查詢</button></noscript></form>
-  </section>
+    </select></label>
+    <label>工作 <select name="kind" onchange="this.form.submit()"><option value="">全部工作</option>
+      {% for k in kinds %}<option {% if kind==k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+    </select></label>
+    <noscript><button>套用</button></noscript>
+  </form>
   <section class="metrics" aria-label="每月統計">
-    <article><h2>Google Places 請求</h2><strong>{{ calls.values()|sum }}</strong> 次
-      <p>附近 {{ calls.get('nearby',0) }}　詳情 {{ calls.get('details',0) }}　營業狀態 {{ calls.get('status',0) }}</p></article>
-    <article><h2>Google 查詢結果</h2>
-      {% if calls and not totals.linked %}<strong>—</strong><p>筆數未記錄，僅有請求次數</p>
-      {% else %}<strong>{{ totals.google_found }}</strong> 筆
-      <p>{{ '僅計已對應批次，可能不完整' if calls.values()|sum != totals.linked else '依有請求的批次加總，可能重複' }}</p>{% endif %}</article>
-    <article><h2>本機已存或更新</h2><strong>{{ saved }}</strong> 家
-      <p>包含補查與匯入，同一家只計一次</p></article>
-    <article><h2>AI 任務派發</h2><strong>{{ ai.values()|sum }}</strong> 次
-      <p>複核 {{ ai.get('review',0) }}　搜尋 {{ ai.get('search',0) }}　判讀 {{ ai.get('read',0) }}</p></article>
+    <article><h2>Google 請求</h2><strong>{{ calls.values()|sum }}</strong> 次</article>
+    <article><h2>查到</h2><strong>{% if calls and not totals.linked %}—{% else %}{{ totals.google_found }}{% endif %}</strong> 筆</article>
+    <article><h2>存下或更新</h2><strong>{{ saved }}</strong> 家</article>
+    <article><h2>AI 補查</h2><strong>{{ ai.values()|sum }}</strong> 次</article>
   </section>
-  <p class="hint">一次附近查詢最多回傳 20 家。只統計本工具送出的 Places 請求嘗試，含失敗，不含地圖載入或其他共用金鑰的服務。實際用量請看 <a href="https://console.cloud.google.com/google/maps-apis/metrics" target="_blank" rel="noopener">Google Cloud ↗</a>。AI 自本版起計數，不代表剩餘額度。</p>
-  <details class="settings"{% if weekly.suspect %} open{% endif %}>
-    <summary>每週更新 <span>{{ '更新中' if weekly.running else ('上次 ' ~ weekly.last.started[5:16]|replace('T',' ') ~ ' · ' ~ weekly.last.status if weekly.last else '尚未執行') }}</span></summary>
-    <p>{{ '每 7 天自動執行一次，電腦關機時會在下次開機後補做。' if weekly_on else '自動更新未啟用。' }}更新會核對營業狀態、加入地圖上新出現的店家，並重讀已設定的菜單來源。</p>
-    <p>一輪最多向 Google 查 <b>{{ weekly.budget }}</b> 家，照「最久沒核對」的順序輪著查，幾輪下來每一家都會輪到。這樣每月的免費額度不會一兩輪就用掉一大塊。找新店家走 OpenStreetMap、補菜單和價格走 AI 搜尋，都不花 Places 請求。</p>
-    <p>營業中 {{ weekly.open }} 家 · 已隱藏的歇業店家 {{ weekly.closed|length }} 家 · 待確認 {{ weekly.suspect|length }} 家{% if weekly.waiting %} · 今天還沒核對到 {{ weekly.waiting }} 家（還要 {{ weekly.rounds }} 輪輪完）{% endif %}</p>
-    {% for title,rows in [('待確認',weekly.suspect),('已歇業，從清單隱藏',weekly.closed)] %}{% if rows %}
-    <h3>{{ title }}</h3>
+  <div class="table-wrap"><table class="runs">
+    <thead><tr><th>開始</th><th>耗時</th><th>工作</th><th>狀態</th><th class="num">處理</th><th class="num">儲存</th><th class="num">AI</th><th>細節</th></tr></thead>
+    <tbody>
+    {% for run in runs %}
+      <tr>
+        <td><time datetime="{{ run.started }}">{{ run.started[5:16]|replace('T',' ') }}</time></td>
+        <td data-label="耗時">{{ run.duration }}</td>
+        <td class="job"><strong>{{ run.kind }}</strong><span>{{ run.scope }}</span></td>
+        <td><span class="badge {{ 'ok' if run.status=='完成' else 'bad' if '失敗' in run.status }}">{{ 'AI 補查中' if run.tasks.get('pending') or run.tasks.get('running') else run.status }}</span></td>
+        <td class="num" data-label="處理">{{ run.found }}</td><td class="num" data-label="儲存">{{ run.shops|length }}</td><td class="num" data-label="AI">{{ run.ai_calls }}</td>
+        <td><button type="button" class="button" data-dialog="run-{{ run.id }}">查看</button>
+          <dialog id="run-{{ run.id }}" class="run-detail">
+            <form method="dialog"><h2>{{ run.kind }} · {{ run.scope }}</h2><button class="button">關閉</button></form>
+            <p>{{ run.started[:16]|replace('T',' ') }} · {{ run.status }} · Places {{ run.calls }} 次 · AI {{ run.ai_calls }} 次</p>
+            {% if run.missing or run.failed %}<p>未確認菜單 {{ run.missing }} 家 · 來源讀取失敗 {{ run.failed }} 家</p>{% endif %}
+            {% if run.note or run.tasks %}<p>AI 補查：{{ run.note }} {% for key,label in [('pending','等待'),('running','執行中'),('saved','已補'),('empty','查無證據'),('skipped','跳過'),('failed','失敗')] %}{% if run.tasks.get(key) %}{{ label }} {{ run.tasks[key] }} 家　{% endif %}{% endfor %}</p>{% endif %}
+            {% for note in run.notes %}<p>{{ note }}</p>{% endfor %}
+            {% if run.shops %}<h3>存下 {{ run.shops|length }} 家</h3><p>{{ run.shops | join('、') }}</p>{% endif %}
+          </dialog></td>
+      </tr>
+    {% else %}<tr><td colspan="8">沒有符合的紀錄。</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% from 'components/pagination.html' import pagination with context %}
+  {{ pagination('紀錄分頁',page,pages) }}
+  <script>
+  for (const button of document.querySelectorAll('[data-dialog]')) button.onclick = () => document.getElementById(button.dataset.dialog).showModal();
+  </script>
+  {% else %}
+  {% macro shops(rows) %}
     <ul class="shop-status">{% for shop in rows %}<li><span><b><a href="https://www.google.com/maps/search/?api=1&amp;query={{ (shop.name ~ ' ' ~ (shop.address or '台中'))|urlencode }}" target="_blank" rel="noopener">{{ shop.name }} ↗</a></b> {{ shop.note }}</span>
-      <button class="button" data-shop="{{ shop.id }}" data-status="{{ '' if shop.state=='closed' else 'closed' }}">{{ '仍在營業，恢復顯示' if shop.state=='closed' else '標為歇業' }}</button></li>{% endfor %}</ul>
-    {% endif %}{% endfor %}
+      <button class="button" data-shop="{{ shop.id }}" data-status="{{ '' if shop.state=='closed' else 'closed' }}">{{ '恢復顯示' if shop.state=='closed' else '標為歇業' }}</button></li>{% endfor %}</ul>
+  {% endmacro %}
+  {% if weekly.suspect %}
+  <details class="settings check">
+    <summary>{{ weekly.suspect|length }} 家店可能歇業或改名，點開確認</summary>
+    <span role="status"></span>{{ shops(weekly.suspect) }}
+  </details>
+  {% endif %}
+  <section class="extras">
+  <details class="settings">
+    <summary>每週更新 <span>{{ '更新中' if weekly.running else ('上次 ' ~ weekly.last.started[5:16]|replace('T',' ') ~ ' · ' ~ weekly.last.status if weekly.last else '尚未執行') }}</span></summary>
+    <p>{{ '每 7 天自動核對營業狀態、找新店家、重讀菜單，' if weekly_on else '自動更新未啟用。按「立即更新」時，' }}一次最多向 Google 查 {{ weekly.budget }} 家。</p>
+    <p>營業中 {{ weekly.open }} 家{% if weekly.waiting %} · 還沒核對 {{ weekly.waiting }} 家，再 {{ weekly.rounds }} 輪查完{% endif %}</p>
     <button class="button" id="weeklyUpdate" {% if weekly.running %}disabled{% endif %}>立即更新</button> <span id="weeklyMessage" role="status"></span>
+    {% if weekly.closed %}<details class="closed"><summary>已歇業、不顯示在清單的 {{ weekly.closed|length }} 家</summary>{{ shops(weekly.closed) }}</details>{% endif %}
   </details>
   <script defer src="/static/weekly.js"></script>
   {% set online=review.state=='ready' %}
@@ -40,31 +77,20 @@
     <label><input type="checkbox" id="priceReview" {% if review.enabled %}checked{% endif %}> 抓取後用 Codex 複核一人份餐費</label>
     <label><input type="checkbox" id="aiSearch" {% if review.search %}checked{% endif %}> 缺資料時搜尋公開食記、餐費與實拍圖</label>
     <label>每批最多搜尋 <input type="number" id="aiBatch" min="1" max="30" value="{{ review.batch }}"> 家</label>
-    <p>僅在啟動抓取後處理。會交給 Codex 店名、地址、相關來源、候選照片及菜單資料，使用登入帳號的額度。搜尋與判讀每家最多各一次，菜單複核另計。無法使用時保留原抓取結果。</p>
-    <p>目前菜單複核　等待 {{ review_counts.get('pending',0) }} · 執行中 {{ review_counts.get('running',0) }} · 完成 {{ review_counts.get('done',0) }} · 失敗 {{ review_counts.get('failed',0) }}</p>
+    <p>抓取後才會執行，會把店名、地址、照片和菜單交給 Codex，用你登入帳號的額度。</p>
+    <p>菜單複核：等待 {{ review_counts.get('pending',0) }} · 執行中 {{ review_counts.get('running',0) }} · 完成 {{ review_counts.get('done',0) }} · 失敗 {{ review_counts.get('failed',0) }}</p>
     <button class="button" id="saveAI">儲存設定</button>
     <button class="button" id="queueReview" {% if not review.enabled or not online %}disabled{% endif %}>複核已存價格</button> <span id="reviewMessage" role="status"></span>
   </details>
   <script defer src="/static/price-review.js"></script>
-  <header class="log-head"><h2>批次明細</h2><span>{{ totals.runs }} 批 · 共處理 {{ totals.found }} 筆（不含示範）</span></header>
-  {% for run in runs %}
-  <details class="log">
-    <summary>
-      <time datetime="{{ run.started }}">{{ run.started[5:16]|replace('T',' ') }}</time>
-      <b>{{ run.kind }} · {{ run.scope }}</b>
-      <span>已存 {{ run.shops|length }} 家</span><span class="{{ 'used' if run.calls }}">{{ 'Places ' ~ run.calls ~ ' 次' if run.calls else '未用 Places' }}</span>
-      <span class="{{ 'ready' if run.status=='完成' }}">{{ 'AI 補查中' if run.tasks.get('pending') or run.tasks.get('running') else run.status }}</span>
-    </summary>
-    <div class="more">
-      <p>{{ run.started[:19]|replace('T',' ') }} 台灣時間 · {{ run.status }} · 處理 {{ run.found }} 筆 · Places {{ run.calls }} 次 · AI 派發 {{ run.ai_calls }} 次</p>
-      {% if run.missing or run.failed %}<p>初次抓取未確認菜單 {{ run.missing }} 家 · 來源讀取失敗 {{ run.failed }} 家</p>{% endif %}
-      {% if run.note or run.tasks %}<p>AI 補查　{{ run.note }} {% for key,label in [('pending','等待'),('running','執行中'),('saved','已補'),('empty','查無證據'),('skipped','跳過'),('failed','失敗')] %}{% if run.tasks.get(key) %}{{ label }} {{ run.tasks[key] }} 家　{% endif %}{% endfor %}</p>{% endif %}
-      {% for note in run.notes %}<p>{{ note }}</p>{% endfor %}
-      {% if run.shops %}<p>本機已存　{{ run.shops | join('、') }}</p>{% endif %}
-    </div>
+  <details class="settings">
+    <summary>數字怎麼算的</summary>
+    <p>Google 請求：附近 {{ calls.get('nearby',0) }}、詳情 {{ calls.get('details',0) }}、營業狀態 {{ calls.get('status',0) }}。只算這個工具送出的 Places 請求，失敗的也算；實際用量請看 <a href="https://console.cloud.google.com/google/maps-apis/metrics" target="_blank" rel="noopener">Google Cloud ↗</a>。</p>
+    <p>查到：{% if calls and not totals.linked %}這個月沒有記錄筆數，只有請求次數。{% elif calls.values()|sum != totals.linked %}只算有對應批次的，可能不完整。{% else %}各批次加總，同一家可能重複。{% endif %}附近查詢一次最多 20 家。</p>
+    <p>存下或更新：含補查和匯入，同一家只算一次。</p>
+    <p>AI 補查：複核 {{ ai.get('review',0) }}、搜尋 {{ ai.get('search',0) }}、判讀 {{ ai.get('read',0) }}。不代表帳號剩餘額度。</p>
   </details>
-  {% else %}<p>這個月份沒有抓取紀錄。</p>{% endfor %}
-  {% from 'components/pagination.html' import pagination with context %}
-  {{ pagination('紀錄分頁',page,pages) }}
+  </section>
+  {% endif %}
 </main>
 {% endblock %}

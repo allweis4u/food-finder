@@ -278,6 +278,26 @@ def price_match(menu,price,minimum,maximum,review='',solo_items=''):
     return lowest_price(menu,price,minimum,maximum,review,solo_items) is not None
 
 
+def catalog_cte(pricing='auto'):
+    """每家店的現行資料，加上這次該用到店價還是外送價。清單頁和 AI 助理共用，算出來的價格才會一致。"""
+    # Choose the channel before applying the budget. A cheaper platform meal
+    # cannot rescue an over-budget shop that already has an in-store price.
+    use_delivery = {'auto':'lowest_price(menu,price,NULL,NULL,budget_review,store_basis) IS NULL AND lowest_price(delivery_menu,delivery_price,NULL,NULL,budget_review,delivery_basis) IS NOT NULL',
+                    'store':'0','delivery':'1'}[pricing]
+    return f'''WITH reviewed AS (
+                    SELECT l.*,loc.latitude,loc.longitude,r.status AS review_status, CASE WHEN l.meal_review!='' THEN l.meal_review
+                    WHEN r.status='done' THEN coalesce(nullif(r.reason,''),'已複核') ELSE '' END AS budget_review,
+                    r.reason AS review_reason,
+                    CASE WHEN l.meal_review!='' THEN l.solo_items ELSE coalesce(r.store_items,'') END AS store_basis,
+                    CASE WHEN l.meal_review!='' THEN l.solo_items ELSE coalesce(r.delivery_items,'') END AS delivery_basis
+                    FROM local_shops l LEFT JOIN price_reviews r ON r.shop_id=l.id
+                    LEFT JOIN shop_locations loc ON loc.shop_id=l.id AND loc.address=l.address),
+                    channels AS (SELECT *, ({use_delivery}) AS use_delivery FROM reviewed),
+                    catalog AS (SELECT *, CASE WHEN use_delivery THEN delivery_menu ELSE menu END AS budget_menu,
+                      CASE WHEN use_delivery THEN delivery_basis ELSE store_basis END AS budget_basis,
+                      CASE WHEN use_delivery THEN delivery_price ELSE price END AS budget_price FROM channels) '''
+
+
 def guest_filter(db):
     """其他人只看得到圈選範圍外的店。範圍通常是住家或公司附近，露出來等於公開位置；沒定位的店也不給看。"""
     regions = [Region(json.loads(row['polygon'])) for row in db.execute('SELECT polygon FROM areas')]
@@ -296,22 +316,7 @@ def catalog_routes(store, templates, browser_key, mode, sample_name, sample_poly
                 view: Literal['list','table','map']='list', lunch: Literal['possible','known','all']='possible',
                 pricing: Literal['auto','store','delivery']='auto', show_unpriced: bool=True,
                 page: int = Query(1, ge=1), size: Literal['5','10','20'] = '20'):
-        # Choose the channel before applying the budget. A cheaper platform meal
-        # cannot rescue an over-budget shop that already has an in-store price.
-        use_delivery = {'auto':'lowest_price(menu,price,NULL,NULL,budget_review,store_basis) IS NULL AND lowest_price(delivery_menu,delivery_price,NULL,NULL,budget_review,delivery_basis) IS NOT NULL',
-                        'store':'0','delivery':'1'}[pricing]
-        catalog_sql = f'''WITH reviewed AS (
-                        SELECT l.*,loc.latitude,loc.longitude,r.status AS review_status, CASE WHEN l.meal_review!='' THEN l.meal_review
-                        WHEN r.status='done' THEN coalesce(nullif(r.reason,''),'已複核') ELSE '' END AS budget_review,
-                        r.reason AS review_reason,
-                        CASE WHEN l.meal_review!='' THEN l.solo_items ELSE coalesce(r.store_items,'') END AS store_basis,
-                        CASE WHEN l.meal_review!='' THEN l.solo_items ELSE coalesce(r.delivery_items,'') END AS delivery_basis
-                        FROM local_shops l LEFT JOIN price_reviews r ON r.shop_id=l.id
-                        LEFT JOIN shop_locations loc ON loc.shop_id=l.id AND loc.address=l.address),
-                        channels AS (SELECT *, ({use_delivery}) AS use_delivery FROM reviewed),
-                        catalog AS (SELECT *, CASE WHEN use_delivery THEN delivery_menu ELSE menu END AS budget_menu,
-                          CASE WHEN use_delivery THEN delivery_basis ELSE store_basis END AS budget_basis,
-                          CASE WHEN use_delivery THEN delivery_price ELSE price END AS budget_price FROM channels) '''
+        catalog_sql = catalog_cte(pricing)
         criteria = '''WHERE business_status != 'closed' AND (instr(lower(name), lower(?)) OR instr(lower(menu), lower(?))
                       OR instr(lower(budget_menu), lower(?)) OR instr(lower(local_shops.address), lower(?)))'''
         args = [q.strip()] * 4
@@ -330,7 +335,7 @@ def catalog_routes(store, templates, browser_key, mode, sample_name, sample_poly
             bounds = [None,None]
             error = '請輸入有效的正餐預算，最低價須小於或等於最高價。'
             criteria += ' AND 0'
-        guest = bool(request.headers.get('x-guest'))   # 由 remote/ 的入口標示；不給中心點、距離和圈選範圍
+        guest = bool(request.headers.get('x-guest'))   # 由對外的反向代理標示；不給中心點、距離和圈選範圍
         office = None if guest else store.office()
         if sort is None or (sort == 'distance' and not office):
             sort = 'distance' if office else 'price_asc'

@@ -145,3 +145,39 @@ def test_worker_no_login_or_missing(monkeypatch):
     monkeypatch.setattr(worker,'executable',lambda:'codex')
     monkeypatch.setattr(worker.subprocess,'run',lambda *a,**kw:worker.subprocess.CompletedProcess([],1))
     assert worker.available()=='login'
+
+
+@pytest.mark.parametrize('address,title,text,ok',[
+    ('400臺中市中區示範路二段1234號','小食堂-示範店 食記','台中 示範路2段1234號',True),
+    ('台中市中區範例里範例路51、153號','小食堂示範店','臺中市中區範例路51號',True),
+    ('台中市中區示範路二段123號','小食堂示範店','台中 示範路2段1234號',False),       # 門牌只有開頭一樣
+    ('台中市中區測試路9號','小食堂示範店','台中 測試路9之2號',False),
+    ('台中市中區測試路9號','小食堂示範店','台北市 測試路9號',False),                 # 別的城市
+    ('台中市中區測試路9號','小食堂示範店 懶人包','台中 測試路9號',False),
+    ('台中市中區測試路9號','別家店','台中 測試路9號 小食堂示範店',False)])
+def test_a_page_must_be_about_this_branch(address,title,text,ok):
+    from app.evidence import branch
+    page=BeautifulSoup(f'<title>{title}</title><p>{text}</p>','html.parser')
+    assert bool(branch(page,dict(name='小食堂示範店',address=address)))==ok
+
+
+def test_ai_picks_a_picture_the_program_downloaded(client,monkeypatch):
+    c=client
+    noise=io.BytesIO()
+    Image.effect_noise((900,1200),90).convert('RGB').save(noise,'JPEG')
+    old=menu_crawler.public_get
+    async def get(_,url,limit):
+        return (noise.getvalue(),url) if url.endswith('.jpg') else await old(_,url,limit)
+    monkeypatch.setattr(menu_crawler,'public_get',get)
+    ready(c)
+    c.post('/api/catalog',json=dict(name='小食堂',address=ADDR))
+    assert c.post(BASE+'fill').json()=={'queued':1}
+    assert c.post(BASE+'fill').json()=={'queued':0}       # 還沒做完不重複排
+    token=c.post(BASE+'search').json()['token']
+    pages=c.post(BASE+'inspect',json=dict(token=token,sources=[dict(url=URL)])).json()
+    assert len(pages[0]['images'])==1 and 'pictures' not in pages[0]
+    pick=dict(page=0,menu=0,menu_image=0,meals=[dict(dish='雞肉飯',price=90)])
+    assert c.post(BASE+'complete',json=dict(token=token,selection=pick)).json()=={'status':'saved'}
+    with c.app.state.store.db() as db:
+        assert db.execute('SELECT menu_images FROM local_shops').fetchone()[0]
+    assert '缺菜單、照片或餐費的店家' in c.get('/history').text

@@ -117,7 +117,7 @@ class Heartbeat(BaseModel):
 
 class Findings(BaseModel):
     token: str
-    sources: list[Source] = Field(max_length=3)
+    sources: list[Source] = Field(max_length=5)
 
 
 class Answer(BaseModel):
@@ -154,6 +154,17 @@ def routes(store,places):
                 db.execute("UPDATE ai_worker SET state='ready'")
             db.execute('UPDATE review_settings SET heartbeat=?',(int(time.time()),))
         return {'ok':True}
+
+    @router.post('/fill')
+    def fill():
+        """排一批缺菜單、照片或餐費的店家。每週更新只核對營業狀態，不靠它順便補資料。"""
+        with store.db() as db:
+            if db.execute("SELECT 1 FROM ai_tasks WHERE status IN ('pending','running')").fetchone():
+                return {'queued':0}
+            items=[(r[0],None) for r in db.execute("SELECT id FROM local_shops WHERE business_status!='closed'")]
+        with store.crawl_run('AI 補查','缺菜單、照片或餐費的店家') as run:
+            run['found']=schedule(store,items,None,(),False)
+        return {'queued':run['found']}
 
     @router.post('/search')
     async def claim():
@@ -196,7 +207,7 @@ def routes(store,places):
             if pages:
                 db.execute("INSERT INTO ai_usage VALUES(?,'read',?)",(store.month(),row['run_id']))
             evidence[body.token]=pages
-        return [{k:v for k,v in page.items() if k!='location'} for page in pages]
+        return [{k:v for k,v in page.items() if k not in ('location','pictures')} for page in pages]
 
     @router.post('/complete')
     async def complete(body:Answer):

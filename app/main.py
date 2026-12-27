@@ -1,7 +1,9 @@
 import asyncio
 import math
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -14,7 +16,7 @@ from .config import Settings
 from .catalog import catalog_routes
 from .price_review import routes as price_review_routes
 from .menu_crawler import MenuCrawler
-from . import enrich
+from . import assistant, enrich
 from .geo import Region
 from .places import Places, PlacesError, permanently_closed
 from .scanner import Scanner
@@ -22,6 +24,16 @@ from .store import Store
 from .weekly import Weekly, routes as weekly_routes
 
 ROOT = Path(__file__).parent
+
+
+def duration(started, finished):
+    if not finished:
+        return '—'
+    try:
+        seconds = int((datetime.fromisoformat(finished)-datetime.fromisoformat(started)).total_seconds())
+    except (TypeError, ValueError):
+        return '—'
+    return f'{seconds//60} 分 {seconds%60} 秒' if seconds >= 60 else f'{seconds} 秒'
 
 
 class AreaInput(BaseModel):
@@ -82,6 +94,7 @@ def create_app(settings=None):
     offline = settings.demo and bool(store.areas('google'))
     demo = settings.demo and not offline
     mode = 'demo' if demo else 'google'
+    store.mode = mode
     mode_label = '本機模式' if offline else ('示範模式' if demo else 'Google Places')
     lat,lng = settings.default_lat,settings.default_lng
     sample_polygon = [[lat-.003,lng-.004],[lat-.003,lng+.004],[lat+.003,lng+.004],[lat+.003,lng-.004]] if demo else None
@@ -131,9 +144,11 @@ def create_app(settings=None):
     app.include_router(price_review_routes(store))
     app.include_router(weekly_routes(weekly))
     app.include_router(enrich.routes(store,places))
+    app.include_router(assistant.routes(store,templates))
 
     @app.get('/history',response_class=HTMLResponse)
-    def crawl_history(request:Request,page:int=Query(1,ge=1),month:str=Query('',pattern=r'^(?:\d{4}-(?:0[1-9]|1[0-2]))?$')):
+    def crawl_history(request:Request,page:int=Query(1,ge=1),month:str=Query('',pattern=r'^(?:\d{4}-(?:0[1-9]|1[0-2]))?$'),
+                      kind:str=Query('',max_length=80),tab:Literal['runs','settings']='runs'):
         current=store.month()
         month=month or current
         with store.db() as db:
@@ -151,13 +166,16 @@ def create_app(settings=None):
                 FROM crawl_runs WHERE started LIKE ? AND kind NOT LIKE '示範%'""",period).fetchone()
             saved=db.execute("""SELECT count(DISTINCT shop_id) FROM crawl_saved JOIN crawl_runs ON id=run_id
                 WHERE started LIKE ? AND kind NOT LIKE '示範%'""",period).fetchone()[0]
-            total = db.execute('SELECT count(*) FROM crawl_runs WHERE started LIKE ?',period).fetchone()[0]
+            kinds = [r[0] for r in db.execute('SELECT DISTINCT kind FROM crawl_runs WHERE started LIKE ? ORDER BY kind',period)]
+            chosen=(*period,kind,kind)
+            total = db.execute("SELECT count(*) FROM crawl_runs WHERE started LIKE ? AND (?='' OR kind=?)",chosen).fetchone()[0]
             pages = max(1,(total+19)//20)
             page = min(page,pages)
-            runs = [dict(row) for row in db.execute('SELECT * FROM crawl_runs WHERE started LIKE ? ORDER BY id DESC LIMIT 20 OFFSET ?',
-                                                      (*period,(page-1)*20))]
+            runs = [dict(row) for row in db.execute("SELECT * FROM crawl_runs WHERE started LIKE ? AND (?='' OR kind=?) ORDER BY id DESC LIMIT 20 OFFSET ?",
+                                                      (*chosen,(page-1)*20))]
             for run in runs:
                 rid=(run['id'],)
+                run['duration']=duration(run['started'],run['finished'])
                 run['shops'] = [r[0] for r in db.execute('SELECT name FROM crawl_saved WHERE run_id=? ORDER BY name',rid)]
                 run['ai_calls']=db.execute('SELECT count(*) FROM ai_usage WHERE run_id=?',rid).fetchone()[0]
                 run['tasks']=dict(db.execute('SELECT status,count(*) FROM ai_tasks WHERE run_id=? GROUP BY status',rid))
@@ -165,7 +183,7 @@ def create_app(settings=None):
                 run['note']=note[0] if note else ''
                 run['notes']=[r[0] for r in db.execute("SELECT DISTINCT note FROM ai_tasks WHERE run_id=? AND note!=''",rid)]
         return templates.TemplateResponse(request=request,name='history.html',context=dict(
-            runs=runs,page=page,pages=pages,review=review,review_counts=review_counts,months=months,
+            runs=runs,tab=tab,kind=kind,kinds=kinds,page=page,pages=pages,review=review,review_counts=review_counts,months=months,
             month=month,current=current,weekly=weekly.summary(),weekly_on=settings.weekly_update and not settings.demo,calls=calls,ai=ai,totals=totals,saved=saved))
 
     @app.put('/api/catalog/{shop_id}/menu-source')

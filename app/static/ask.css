@@ -1,0 +1,23 @@
+.ask{max-width:860px;padding-bottom:40px}
+.ask h1{font-size:30px}
+.ask-intro p{color:var(--muted);font-size:15px;line-height:1.7;margin:10px 0 18px}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.ask .chip{font-size:14px;text-align:left}.ask .chip:hover{color:var(--ink);background:var(--raised)}
+.ask .notice{font-size:14px}
+.turn{margin-bottom:34px}
+.turn .mine{margin:0 0 14px auto;width:fit-content;max-width:85%;background:var(--raised);border-radius:14px 14px 4px 14px;padding:10px 16px;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.turn .steps{list-style:none;margin:0 0 12px;padding:0;color:var(--muted);font-size:13px;line-height:1.9}
+.turn .steps li:before{content:'✓ ';color:#8adebc}.turn .steps li.busy:before{content:'… '}
+.turn .reply{font-size:16px;line-height:1.8;margin:0 0 14px;white-space:pre-line;overflow-wrap:anywhere}
+.turn .failed{color:var(--danger)}
+.picks{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.picks li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:15px 18px}
+.picks header{display:flex;justify-content:space-between;gap:14px;align-items:baseline}
+.picks h2{font-size:17px;letter-spacing:0}
+.picks h2 a:hover{text-decoration:underline}
+.picks .cost{white-space:nowrap;font-weight:600}.picks .cost small{color:var(--muted);font-weight:400;margin-right:5px}
+.picks p{margin:7px 0 0;font-size:14px;line-height:1.7}.picks .meta{color:var(--muted);font-size:13px}.picks .warn{color:#e8c56a;font-size:13px}
+#askForm{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;background:var(--canvas);padding:14px 0}
+#askForm input{flex:1;font-size:16px;padding:13px 15px;border-radius:10px}
+#askForm .button{font-size:15px}#askForm .text-button{font-size:13px;white-space:nowrap}
+@media(max-width:750px){.ask{padding-top:24px}.ask h1{font-size:25px}#askForm{flex-wrap:wrap}}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}巷口 · 問助理{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/static/ask.css">
+  <script defer src="/static/ask.js"></script>
+{% endblock %}
+{% block content %}
+<main class="ask">
+  <section class="ask-intro">
+    <h1>想吃什麼，直接問</h1>
+    <p>AI 會查你存的店家清單，挑幾家給你。只推薦清單裡有的店，金額會先跟資料庫核對。</p>
+    <div class="examples">
+      {% for q in ['300 公尺內有什麼 150 元以內的麵？','今天想吃飯類，不要炸的，中午確定有開','最近的早午餐是哪一家？多少錢？','兩百元左右，比較特別的選一家給我'] %}
+      <button type="button" class="chip">{{ q }}</button>{% endfor %}
+    </div>
+  </section>
+  <p id="offline" class="notice" role="status" hidden>助理還沒開啟。到 food 資料夾，在 <b>start-assistant.ps1</b> 上按右鍵，選「用 PowerShell 執行」，這裡就會自動恢復。</p>
+  <section id="talk" aria-live="polite"></section>
+  <form id="askForm">
+    <input id="question" name="question" maxlength="500" autocomplete="off" required aria-label="問題" placeholder="例如：走路五分鐘內，200 元以下的飯">
+    <button class="button green">送出</button>
+    <button type="button" class="text-button" id="restart" hidden>重新開始</button>
+  </form>
+</main>
+{% endblock %}

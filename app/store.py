@@ -11,6 +11,7 @@ class Store:
     def __init__(self, path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.path = path
+        self.mode = 'google'      # 示範資料和真實資料的區域分開存，create_app 會改成目前的模式
         self.active_run = ContextVar('crawl_run', default=None)
         with self.db() as db:
             db.executescript('''

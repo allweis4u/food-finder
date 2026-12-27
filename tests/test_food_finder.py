@@ -352,7 +352,7 @@ def test_budget_filter_and_history(settings):
         assert client.post('/api/catalog/1/crawl-menu').json()['missing']==1
     with TestClient(create_app(settings)) as client:
         page=client.get('/history').text
-        assert '店家菜單 · 到店午餐' in page and '未確認菜單 1 家' in page and 'Places 0 次' in page
+        assert '店家菜單' in page and '到店午餐' in page and '未確認菜單 1 家' in page and 'Places 0 次' in page
         assert client.get('/api/state').json()['usage']=={}
 
 
