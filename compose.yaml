@@ -1,0 +1,27 @@
+name: food-finder-app
+
+services:
+  food-finder:
+    build: .
+    ports:
+      - "127.0.0.1:8002:8002"   # 只綁在本機，不對區域網路開
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - food-data:/app/data
+    restart: unless-stopped
+  ai:
+    profiles: ["ai"]
+    build:
+      context: .
+      dockerfile: Dockerfile.ai
+    depends_on: [food-finder]
+    network_mode: service:food-finder
+    volumes:
+      - codex-login:/home/node/.codex
+    restart: unless-stopped
+volumes:
+  food-data:
+  codex-login:
+

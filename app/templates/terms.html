@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}使用條款與隱私 · 巷口{% endblock %}
+{% block content %}
+<main>
+  <h1>使用條款與隱私</h1><p>這是本機餐飲探索工具。真實模式使用 Google Maps Platform，操作可能產生 API 費用。資料不保證完整、即時或正確，營業狀態以店家公告為準。</p>
+  <p>使用 Google 功能須遵守 <a href="https://policies.google.com/terms">Google 服務條款</a>及 <a href="https://maps.google.com/help/terms_maps/">Google Maps 附加條款</a>。Google 依其 <a href="https://policies.google.com/privacy">隱私權政策</a>處理傳送的位置與查詢。</p>
+  <p>定位只有在你按下定位並同意瀏覽器權限後讀取；附近搜尋的中心座標會傳給 Google。區域座標、店家 ID 與請求數保存在本機 SQLite，店名、評分與營業資訊只留在伺服器短期記憶體。無分析追蹤或第三方帳號系統。刪除區域可移除對應紀錄；刪除 data 目錄可清除本機資料。</p>
+  <p>此工具預設僅供本機使用；若要對外提供服務，需由營運者補充公開條款、聯絡資訊與隱私說明。</p>
+  <a href="/">回到巷口</a>
+</main>
+{% endblock %}

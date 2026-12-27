@@ -1,0 +1,72 @@
+<dialog id="editor" aria-labelledby="formTitle" closedby="any">
+  <form id="entry">
+    <header class="entry-head"><h2 id="formTitle">新增店家</h2><button type="button" id="closeEditor" class="button">關閉</button></header>
+    <div class="entry-scroll">
+      <section class="entry-group">
+        <h3>店家資料</h3>
+        <div class="entry-fields">
+          <label>店名<input name="name" maxlength="150" required autofocus></label>
+          <label>收藏區域<select name="area_id"><option value="">未分類</option>{% for a in areas %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
+          <label class="entry-wide">地址<input name="address" maxlength="250"></label>
+          <label>午間營業紀錄<select name="lunch_service"><option value="">待確認</option><option value="yes">有午間營業紀錄</option><option value="no">午間未營業</option></select></label>
+          <label>營業狀態<select name="business_status"><option value="">未標記歇業</option><option value="closed">已歇業（從清單隱藏）</option></select></label>
+        </div>
+      </section>
+      <section class="entry-group">
+        <h3>到店餐費與菜單</h3>
+        <div class="entry-fields">
+          <label class="entry-wide">到店價格<input name="price" maxlength="180" placeholder="例：內用午餐 NT$120 起"></label>
+          <label class="entry-wide">到店菜單<textarea name="menu" rows="3" maxlength="4000" placeholder="每行可記一項餐點與價格"></textarea></label>
+          <label class="entry-wide">到店菜單照片<input type="file" id="menuFiles" accept="image/jpeg,image/png,image/webp" multiple><small id="menuFileHint"></small></label>
+          <label id="clearMenuLabel" hidden><input type="checkbox" id="clearMenu">移除菜單照片</label>
+        </div>
+      </section>
+      <details class="entry-group">
+        <summary>店家照片與到店資訊</summary>
+        <div class="entry-fields">
+          <label class="entry-wide">店面或餐點照片<input type="file" id="shopPhoto" accept="image/jpeg,image/png,image/webp"></label>
+          <button type="button" class="photo-trigger" aria-haspopup="dialog" aria-label="放大店家照片預覽" hidden><img id="photoPreview" alt="店家照片預覽"></button>
+          <label id="removePhotoLabel" hidden><input type="checkbox" id="removePhoto">移除目前照片</label>
+          <label class="entry-wide">到店資訊<textarea name="visit_info" maxlength="1200"></textarea></label>
+          <label class="entry-wide">到店資訊出處<input type="url" name="visit_source_url"></label>
+        </div>
+      </details>
+      <details class="entry-group">
+        <summary>評分與資料來源</summary>
+        <div class="entry-fields">
+          <label>評分（滿分 5）<input name="rating" type="number" min="0" max="5" step="any"></label>
+          <label>評分來源<input name="rating_source" maxlength="100" placeholder="例：我的評分"></label>
+          <label>資料來源<input name="source" required maxlength="150" value="自行記錄"></label>
+          <label>查核日期<input type="date" name="checked" required></label>
+          <label class="entry-wide">菜單或來源連結<input name="source_url" type="url" placeholder="https://"></label>
+        </div>
+      </details>
+      <details class="entry-group">
+        <summary>自訂單人餐費判讀</summary>
+        <div class="entry-fields">
+          <label class="entry-wide">判讀依據<textarea name="meal_review" maxlength="600" placeholder="例如：以半隻或全隻烤鴨為主，另售捲餅"></textarea></label>
+          <label class="entry-wide">可作為一人正餐的品項<textarea name="solo_items" maxlength="2400" placeholder="每行填一個菜單品名。已有判讀依據時，留空代表單人餐費待確認。"></textarea></label>
+        </div>
+      </details>
+      <details class="entry-group">
+        <summary>外送資料</summary>
+        <div class="entry-fields">
+          <label class="entry-wide">外送價格<input name="delivery_price" maxlength="180"></label>
+          <label class="entry-wide">外送菜單<textarea name="delivery_menu" rows="3" maxlength="4000"></textarea></label>
+          <label>外送評分<input name="delivery_rating" type="number" min="0" max="5" step="any"></label>
+          <label>外送評分來源<input name="delivery_rating_source" maxlength="100"></label>
+          <label>外送資料來源<input name="delivery_source" maxlength="150"></label>
+          <label>外送查核日期<input type="date" name="delivery_checked"></label>
+          <label class="entry-wide">外送菜單網址<input type="url" name="delivery_source_url"></label>
+        </div>
+      </details>
+      <details id="sourcePanel" hidden><summary>對照來源與歷史版本</summary>
+        <label>原始版本<select id="sourceVersion"></select></label><dl id="sourceFields"></dl>
+      </details>
+    </div>
+    <footer class="entry-footer">
+      <p id="error" role="alert"></p>
+      <div class="actions"><button type="button" id="cancel" class="button">取消</button><button type="submit" class="button green">儲存到本機</button></div>
+    </footer>
+  </form>
+</dialog>

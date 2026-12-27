@@ -1,0 +1,45 @@
+.map-wrap #map { z-index: 0; }
+.map-wrap .map-badge { left: 55px; }
+.map-wrap .map-actions { bottom: 37px; }
+.area-vertex, .area-midpoint {
+  background: white;
+  border: 2px solid #315e47;
+  border-radius: 50%;
+}
+.area-midpoint { background: #b9d4a4; }
+#editorMapSlot .map-wrap { height: clamp(380px, 64vh, 760px); }
+#editorMapSlot .map-footer > span:first-child { display: none; }
+#editorTools { display: flex; gap: 6px; flex-wrap: wrap; }
+#addNode[aria-pressed="true"], #removeNode[aria-pressed="true"] { background:var(--hover); color:var(--ink); border-color:var(--ink); }
+#map .leaflet-bar a { background:var(--surface); color:var(--ink); border-color:var(--line); }
+#areasSection details { margin: 18px 0; }
+#areasSection summary { cursor: pointer; }
+#exploreView .result-tools { flex-wrap: wrap; }
+#exploreView .result-tools label { margin: 0; }
+#areaSelect { width: auto; max-width: 100%; }
+#cards { grid-template-columns: 1fr; }
+.place-links { display: inline-flex; gap: 10px; flex-wrap: wrap; }
+@media (min-width: 761px) {
+  .food-card { display: grid; grid-template-columns: 100px minmax(12em, 2fr) minmax(10em, 1fr) minmax(12em, 2fr); align-items: center; gap: 6px 20px; }
+  .food-card .card-top { grid-row: 1 / 3; margin: 0; gap: 4px; }
+  .food-card h3, .food-card .card-category, .food-card .card-address { margin: 0; }
+  .food-card .card-category { grid-column: 2; grid-row: 2; }
+  .food-card .card-bottom { grid-column: 3 / -1; grid-row: 2; padding: 0; border: 0; }
+  .food-card .attributions { grid-column: 2 / -1; }
+}
+@media (max-width: 760px) {
+  #exploreView .results-head { flex-wrap: wrap; }
+}
+@media(max-width:650px) {
+  #editorMapSlot .map-toolbar, #areasSection .results-head { height: auto; flex-wrap: wrap; }
+}
+.boundary-label {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 3px 8px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

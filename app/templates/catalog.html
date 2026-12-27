@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% set delivery_note = '平台餐點標價可能高於到店價，運費另計。' %}
+{% macro price_amount(shop) -%}
+  <span{% if shop.use_delivery %} class="delivery-price"{% endif %}>{{ shop.price_label }} <b>{{ shop.price_display.removesuffix(' 起') }}</b>{% if shop.price_display.endswith(' 起') %} 起{% endif %}</span>
+{%- endmacro %}
+{% macro distance_indicator(band,label) -%}
+  <button type="button" class="distance-indicator" data-band="{{ band }}" aria-label="{{ label }}"><i class="distance-glyph" aria-hidden="true"></i></button>
+{%- endmacro %}
+{% block title %}巷口 · 本機店家清單{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="/static/catalog.css">
+  <script defer src="/static/catalog.js"></script>
+  {% if view=='map' and (markers or office) %}<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <script defer src="/static/vendor/leaflet/leaflet.js"></script>
+  <script defer src="/static/catalog-map.js"></script>{% endif %}
+{% endblock %}
+{% block content %}
+<main class="catalog">
+  <section class="intro"><h1>本機店家清單</h1>
+    <button class="button green" id="add">新增店家</button></section>
+  <details class="filter-panel" open{% if price_error %} data-invalid{% endif %}>
+  <summary>篩選店家 <span>{% if min_price and max_price %}NT${{ min_price }}–{{ max_price }}{% elif max_price %}NT${{ max_price }} 以內{% elif min_price %}NT${{ min_price }} 以上{% else %}不限預算{% endif %} · {{ '含待確認價格' if show_unpriced else '只顯示有價店家' }}</span></summary>
+  <form id="catalogFilters" class="catalog-search" method="get">
+    <input type="hidden" name="view" value="{{ view }}">
+    <fieldset class="filter-find"><legend>找店家</legend>
+      <label class="filter-query">關鍵字<input name="q" value="{{ q }}" type="search" placeholder="店名、地址或餐點"></label>
+    <label>區域<select name="area_id"><option value="0">全部區域</option>{% for a in areas %}<option value="{{ a.id }}" {% if a.id == area_id %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></label>
+    <label>午餐時段<select name="lunch">{% for k,v in [('possible','午餐候選（含時段待確認）'),('known','只看有午間營業紀錄'),('all','全部時段')] %}<option value="{{ k }}" {% if lunch==k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    </fieldset>
+    <fieldset class="budget-control"><legend>午餐預算</legend>
+      <div class="budget-fields"><div class="budget-range">
+      <div class="budget-inputs"><label>最低（元）<input{% if min_price and not price_error %} class="applied-price"{% endif %} type="number" min="0" max="1000000" name="min_price" value="{{ min_price }}" placeholder="不限"></label>
+      <label>最高（元）<input{% if max_price and not price_error %} class="applied-price"{% endif %} type="number" min="0" max="1000000" name="max_price" value="{{ max_price }}" placeholder="不限"></label></div>
+      <div class="budget-slider" hidden><div class="budget-track"></div><input type="range" aria-label="調整最低正餐價"><input type="range" aria-label="調整最高正餐價"></div>
+      </div>
+      <div class="budget-options">
+    <label>價格來源<select name="pricing">{% for k,v in [('auto','到店優先，缺價用外送'),('store','只用到店價'),('delivery','統一用外送價')] %}<option value="{{ k }}" {% if pricing==k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+        <input type="hidden" name="show_unpriced" value="0">
+        <label class="unpriced-option"><input type="checkbox" name="show_unpriced" value="1" {% if show_unpriced %}checked{% endif %}>顯示價格待確認店家</label>
+      </div></div>
+    </fieldset>
+    <div class="filter-actions"><button class="text-button" id="resetBudget" type="button" aria-label="重新設定價格為最高 300 元">重設預算</button><button class="button green">套用篩選</button></div>
+  </form>
+  </details>
+  {% if not office %}<p><a href="/explore#areas">設定中心點</a>即可查看店家距離。</p>{% endif %}
+  {% if price_error %}<p role="alert">{{ price_error }}</p>{% endif %}
+  <div class="catalog-view"><p class="catalog-count">{% if area_filter %}圈選範圍內{% endif %}共 {{ total }} 家 · 有正餐價 {{ priced }} 家{% if total > priced %} · 價格待確認 {{ total - priced }} 家{% endif %}{% if view=='map' %} · 可定位 {{ markers|length }} 家 · 缺座標 {{ total-markers|length }} 家{% elif total %} · 顯示第 {{ (page-1)*size+1 }}–{{ [page*size,total]|min }} 家{% endif %}</p>
+  <div class="result-tools">
+    <label>排序<select form="catalogFilters" name="sort">{% for key,label in [('price_asc','正餐起價：低到高'),('price_desc','正餐起價：高到低'),('distance','距中心點：近到遠'),('rating','評分：高到低'),('name','店名'),('recent','最近收錄或更新')] %}<option value="{{ key }}" {% if sort==key %}selected{% endif %} {% if key=='distance' and not office %}disabled{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>每頁筆數<select form="catalogFilters" name="size">{% for n in (5,10,20) %}<option {% if n == size %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  <nav aria-label="店家檢視">{% for mode,label in [('list','列表'),('table','距離表'),('map','地圖')] %}
+    {% set target = ("?" ~ request.url.include_query_params(view=mode).query) %}
+    <a class="button" href="{{ target }}" {% if view==mode %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav></div></div>
+  {% if office and total %}
+  <div class="distance-legend"><strong>距中心點直線</strong>{% for band,label in [('near','< 300 m'),('mid','< 800 m'),('far','< 1.5 km'),('further','< 3 km'),('furthest','≥ 3 km')] %}
+    <span data-band="{{ band }}"><i class="distance-glyph" aria-hidden="true"></i>{{ label }}</span>{% endfor %}</div>
+  {% endif %}
+  <div id="distanceTip" aria-hidden="true" hidden></div>
+  {% if view=='map' %}
+    {% if markers or office %}
+    <label for="mapShop">依目前排序選店</label>
+    <select id="mapShop"><option value="">在地圖上查看店家</option>{% for s in markers %}<option value="{{ s.id }}">{{ s.name }}{% if s.sort_price is not none %} · {{ s.price_label }} {{ s.price_display }}{% endif %}</option>{% endfor %}</select>
+    <template id="mapDistance">{{ distance_indicator('unknown','') }}</template>
+    {% if office %}<p>中心點 · {{ office.address }}{% if office.approximate %}（位置約略）{% endif %} <button class="button" id="centerOffice">回到中心點</button> <a href="/explore#areas">設定中心點</a></p>{% endif %}
+    <p id="mapProvider" role="status">正在載入底圖…</p>
+    <div id="catalogMap" aria-label="已存店家地圖"></div>
+    <script type="application/json" id="catalogMapData">{{ {'key':browser_key,'shops':markers,'office':office,'deliveryNote':delivery_note}|tojson }}</script>
+    <small>店家位置含 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></small>
+    {% else %}<p class="empty">這組條件尚無可定位的店家。</p>{% endif %}
+  {% else %}
+  {% if view=='table' %}
+  <table class="distance-table">
+    <thead><tr><th scope="col">店家</th><th scope="col">距離</th><th scope="col">單人正餐起價</th></tr></thead>
+    <tbody>{% for shop in shops %}
+      <tr><td><a href="{{ ("?" ~ request.url.include_query_params(view='list',page=page).query) }}#shop-{{ shop.id }}">{{ shop.name }}</a></td>
+        <td>{{ distance_indicator(shop.distance_band,shop.distance_label) }}</td>
+        <td>{% if shop.sort_price is not none %}{{ price_amount(shop) }}{% else %}待確認{% endif %}</td></tr>
+    {% else %}<tr><td colspan="3">目前沒有符合條件的本機店家。</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <div class="shop-grid">
+  {% for shop in shops %}
+  {% include "components/catalog_shop.html" %}{% else %}<section class="empty">目前沒有符合條件的本機店家。</section>{% endfor %}
+  </div>
+  {% endif %}
+  {% if shops|selectattr('source','equalto','© OpenStreetMap contributors')|list %}<p><a href="https://www.openstreetmap.org/copyright">地圖店家資料 © OpenStreetMap contributors · ODbL</a></p>{% endif %}
+  {% from 'components/pagination.html' import pagination with context %}
+  {{ pagination('清單分頁',page,pages) }}
+  {% endif %}
+</main>
+<dialog id="menuGallery" aria-labelledby="menuTitle">
+  <header><h2 id="menuTitle"></h2><button type="button" id="closeMenu" class="button" autofocus>關閉</button></header>
+  <small id="menuNotice">照片中的品項與價格為拍攝當時的紀錄。</small>
+  <a id="menuCredit" target="_blank" rel="noopener" hidden></a>
+  <div class="menu-pager" hidden><button type="button" class="button" id="prevMenu">上一張</button>
+    <span id="menuPosition" aria-live="polite"></span><button type="button" class="button" id="nextMenu">下一張</button></div>
+  <p id="menuImageError" role="status" hidden>這張圖片無法讀取。</p>
+  <div id="imageViewport"><button type="button" id="imageZoom" aria-label="放大圖片" title="放大圖片"><img id="menuImage" alt=""></button></div>
+</dialog>
+{% include "components/catalog_editor.html" %}
+<script id="entries" type="application/json">{{ (shops if view=='list' else [])|tojson }}</script>
+{% endblock %}

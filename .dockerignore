@@ -1,0 +1,13 @@
+.venv
+.git
+.env
+data
+tests
+__pycache__
+.pytest_cache
+exports
+*.zip
+*.sqlite3*
+preview.png
+
+food-finder-backup

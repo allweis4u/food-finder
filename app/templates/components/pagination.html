@@ -1,0 +1,19 @@
+{% macro pagination(label, page, pages) %}
+  {% macro link(number, text, name) -%}
+    {% if number == page %}<span class="button" aria-current="page" aria-label="{{ name }}">{{ text }}</span>
+    {% else %}<a class="button" href="{{ ("?" ~ request.url.include_query_params(page=number).query) }}" aria-label="{{ name }}">{{ text }}</a>{% endif %}
+  {%- endmacro %}
+  {% if pages > 1 %}
+  <nav class="pagination" aria-label="{{ label }}，第 {{ page }} / {{ pages }} 頁">
+    {% if page > 1 %}{{ link(page-1,'上一頁','上一頁') }}{% else %}<span class="button" aria-disabled="true">上一頁</span>{% endif %}
+    {{ link(1,1,'第 1 頁') }}
+    {% set first = 2 if pages <= 7 else [2,[page-1,pages-3]|min]|max %}
+    {% set last = pages-1 if pages <= 7 else [pages-1,first+2]|min %}
+    {% if first > 2 %}<span aria-hidden="true">…</span>{% endif %}
+    {% for number in range(first,last+1) %}{{ link(number,number,'第 ' ~ number ~ ' 頁') }}{% endfor %}
+    {% if last < pages-1 %}<span aria-hidden="true">…</span>{% endif %}
+    {{ link(pages,pages,'第 ' ~ pages ~ ' 頁') }}
+    {% if page < pages %}{{ link(page+1,'下一頁','下一頁') }}{% else %}<span class="button" aria-disabled="true">下一頁</span>{% endif %}
+  </nav>
+  {% endif %}
+{% endmacro %}

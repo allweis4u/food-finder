@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}巷口 — 中心點附近，今天吃什麼？{% endblock %}
+{% block head %}
+  <meta name="description" content="把中心點附近的好味道，收進你的日常。畫下範圍，探索午餐、咖啡與午後甜點。">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/map.css">
+  <script defer src="/static/vendor/leaflet/leaflet.js"></script>
+  <script defer src="/static/street-map.js"></script>
+  <script id="app-config" type="application/json">{{ config | tojson }}</script>
+  <script src="/static/app.js" defer></script>
+{% endblock %}
+{% block content %}
+<main>
+  <div id="exploreView">
+  <section class="intro"><div><h1>Google 查詢結果</h1><p class="subtitle"><a class="button small" href="/explore#areas">← 回到我的區域</a>　看已存的到店菜單或依預算找餐點，請到<a href="/"><u>本機店家</u></a>。</p></div><button class="button dark lucky" id="lucky"><span>✦</span> 今天吃什麼 <span>↗</span></button></section>
+  <div class="notice" id="notice" role="status"></div>
+  <section class="results" id="results"><div class="results-head"><div><p class="eyebrow">A LITTLE DISCOVERY, EVERY DAY</p><h2>附近的好味道 <span id="resultCount">0</span></h2></div><div class="result-tools"><label class="field-label" for="areaSelect">探索區域</label><select id="areaSelect"><option value="">選擇一個區域</option></select><button class="text-button" id="backToArea" hidden>回到區域結果</button><select id="sort" aria-label="排序方式"><option value="recommended">綜合推薦</option><option value="rating">評分最高</option><option value="reviews">評論最多</option><option value="distance">離我最近</option></select></div></div>
+  <div class="filters"><div class="chips" role="group" aria-label="店家分類"><button class="chip active" data-category="all">全部好店</button><button class="chip" data-category="food">餐廳・小吃</button><button class="chip" data-category="cafe">咖啡・茶飲</button><button class="chip" data-category="dessert">甜點・烘焙</button></div><div class="search-controls"><label class="search"><span>⌕</span><input id="keyword" placeholder="搜尋店名或地址" aria-label="搜尋店名或地址"></label><select id="minRating" aria-label="最低評分"><option value="0">不限評分</option><option value="4">4.0 ★ 以上</option><option value="4.5">4.5 ★ 以上</option></select><select id="minReviews" aria-label="最低評論數"><option value="0">不限評論數</option><option value="50">50 則以上</option><option value="200">200 則以上</option></select></div></div>
+  <p class="result-note" id="resultNote"></p><div class="cards" id="cards"></div>
+  <nav id="resultPages" class="pagination" aria-label="探索結果分頁" hidden><button id="previousPage" class="button">上一頁</button><span class="page-numbers" id="resultNumbers"></span><button id="nextPage" class="button">下一頁</button></nav></section>
+  </div>
+  <section class="areas-section" id="areasSection" hidden>
+    <div class="results-head"><h1>我的區域</h1><div>
+      <label for="editorArea">區域</label>
+      <select id="editorArea"><option value="">選擇區域</option></select>
+      <input type="file" id="importFile" accept=".json,.geojson" hidden>
+      <button class="button" id="import">匯入範圍</button>
+    </div></div>
+    <div><strong id="officeName">{% if config.office %}中心點 · {{ config.office.address }}{% if config.office.approximate %}（位置約略）{% endif %}{% else %}尚未設定中心點{% endif %}</strong> <button type="button" class="button small" id="editOffice">設定中心點</button></div>
+    <form id="officeForm" hidden>
+      <label>中心點地址 <input id="officeAddress" maxlength="180" required aria-describedby="officeHint" value="{{ config.office.address if config.office else '' }}"></label>
+      <p id="officeHint">輸入地址後，在下方地圖點一下要設為中心點的位置，才能儲存位置。</p>
+      <span id="officeCoords" role="status"></span>
+      <button class="button" id="saveOffice" disabled>儲存位置</button>
+      <button type="button" class="button" id="cancelOffice">取消</button>
+    </form>
+    <div class="workspace"><div id="editorMapSlot">
+    <div class="map-panel" id="mapPanel">
+      <div class="map-toolbar">
+        <strong id="mapTitle">中心點周邊</strong>
+        <div id="editorTools">
+          <button class="button small" id="addNode" aria-pressed="false">＋ 新增節點</button>
+          <button class="button small" id="editBoundary" hidden>編輯節點</button>
+          <button class="button small" id="removeNode" hidden aria-pressed="false">刪除節點</button>
+          <button class="button small" id="cancelBoundary" hidden>取消</button>
+          <button class="button small" id="draw" disabled>新增區域</button>
+        </div>
+      </div>
+      <div class="map-wrap"><div id="map" aria-label="附近地圖"></div><div class="map-badge" id="mapBadge">街道地圖</div><div class="map-actions"><button title="回到中心點" aria-label="回到中心點" id="homeMap">⌂</button><button title="使用目前位置" aria-label="使用目前位置" id="locate">◎</button></div><div class="draw-hint" id="drawHint" hidden>點擊地圖加入頂點，至少 3 點後儲存。</div></div>
+      <div class="map-footer"><span><span class="legend-dot"></span> 餐廳小吃 <span class="legend-dot coffee"></span> 咖啡茶飲 <span class="legend-dot sweet"></span> 甜點烘焙</span><span id="centerLabel">中心點</span></div>
+    </div>
+    </div>
+    <aside class="area-panel"><h2>查詢店家</h2><p class="job-text">{{ "示範查詢不扣額度。" if config.demo else "掃描、更新和查附近可能計費。畫範圍不使用 Places 額度。" }}</p><a id="exploreNav" class="button full" href="/explore">查看 Google 結果</a><div class="area-stats"><div><strong id="savedCount">0</strong><span>已發現店家</span></div><div><strong id="pendingCount">0</strong><span>待查圓形</span></div></div><div class="progress"><div id="progressFill"></div></div><p class="job-text" id="jobText">選擇區域，開始探索。</p><div class="budget-line"><label for="budget">掃描或更新上限（次）</label><input id="budget" type="number" min="1" max="200" value="20"></div><button class="button green full" id="scan">開始掃描區域 <span>→</span></button><div class="secondary-actions"><button id="refresh">更新 Google 資料</button><button id="stop">暫停工作</button></div><div class="nearby-box"><strong>只想找眼前的好吃？</strong><p>點擊地圖設定中心，1 次請求最多 20 家。</p><div class="nearby-controls"><select id="radius" aria-label="附近搜尋半徑"><option value="300">300 公尺</option><option value="500" selected>500 公尺</option><option value="1000">1 公里</option><option value="2000">2 公里</option></select><button class="button small" id="nearby">查附近 ↗</button></div></div></aside></div>
+    <details><summary>已儲存區域與匯出</summary><div id="areaList"></div></details>
+  </section>
+</main>
+<footer><a class="footer-brand" href="/">巷口 <span>讓每一餐，都有一點期待。</span></a><div><span id="attribution">虛構示範資料</span><a href="/terms" target="_blank" rel="noopener">使用條款與隱私 ↗</a></div></footer>
+<dialog id="areaDialog"><form id="areaForm"><div class="dialog-head"><p class="eyebrow">MAKE IT YOURS</p><button type="button" class="icon-button" id="closeArea" aria-label="關閉">×</button></div><h2>為這個範圍取個名字</h2><p class="muted" id="vertexCount"></p><label for="areaName">區域名稱</label><input id="areaName" maxlength="80" required placeholder="例如：午餐散步圈"><p class="muted">儲存後可隨時開始掃描，建立區域不會呼叫 Places API。</p><button type="submit" class="button green full">儲存區域 →</button></form></dialog>
+<dialog id="luckyDialog"><div class="dialog-head"><p class="eyebrow">LET LUNCH SURPRISE YOU</p><button class="icon-button" id="closeLucky" aria-label="關閉">×</button></div><div class="lucky-icon">✦</div><p class="muted">今天，就去這一家。</p><div id="luckyResult"></div><button class="button green full" id="reroll">再抽一家 ↻</button><p class="muted">從篩選結果中，依綜合推薦分數取前半段隨機抽選。</p></dialog>
+<div class="toast" id="toast" role="alert" hidden></div>
+{% endblock %}

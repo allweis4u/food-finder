@@ -1,0 +1,55 @@
+<article class="catalog-shop">
+  <div class="shop-body">
+    <div class="shop-overview">
+    {% if shop.has_photo %}
+    <figure class="shop-visual"><button type="button" class="photo-trigger" aria-haspopup="dialog" aria-label="放大{{ shop.name }}的店家照片"><img src="/api/catalog/{{ shop.id }}/photo" alt="{{ shop.name }}的店家照片" loading="lazy"></button>
+      {% if shop.photo_url %}<figcaption hidden><a target="_blank" rel="noopener" href="{{ shop.photo_url }}">照片出處 ↗</a></figcaption>{% endif %}
+    </figure>
+    {% endif %}
+      <header id="shop-{{ shop.id }}"><h2>{{ shop.name }}</h2>{% if office %}{{ distance_indicator(shop.distance_band,shop.distance_label) }}{% endif %}</header>
+      {% if shop.sort_price is not none %}
+      <p class="sort-price">{{ price_amount(shop) }}{% if shop.sort_item and not shop.show_price_range %} · {{ shop.sort_item.split(' NT$')[0] }}{% endif %}
+        {% if shop.use_delivery %}<small class="price-note">{{ delivery_note }}</small>{% endif %}</p>
+      {% else %}<p class="sort-price">單人餐費待確認</p>{% endif %}
+      {% if shop.address %}<p class="shop-address">{{ shop.address }}</p>{% endif %}
+      <div class="shop-meta">
+        {% if shop.lunch_service %}<span>{{ '有午間營業紀錄' if shop.lunch_service=='yes' else '午間未營業' }}</span>{% endif %}
+        {% if shop.rating is not none %}<span>★ {{ shop.rating }} · {{ shop.rating_source }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="shop-tools">
+      {% if shop.menu_images %}<button type="button" class="text-button view-menu" data-id="{{ shop.id }}" aria-haspopup="dialog" aria-label="查看{{ shop.name }}的菜單圖片">看菜單圖片</button>{% endif %}
+      {% if shop.pending_count %}<button class="text-button compare" data-id="{{ shop.id }}">有 {{ shop.pending_count }} 個自訂欄位收到來源更新 · 對照</button>{% endif %}
+    </div>
+    <details class="shop-details"><summary>菜單與店家資訊</summary>
+      {% if shop.budget_price %}<p><b>{{ shop.price_label }}紀錄</b> · {{ shop.budget_price }}</p>{% endif %}
+      {% if not shop.lunch_service %}<p>午間時段待確認</p>{% endif %}
+      {% if shop.meal_review %}<p><b>單人餐費判讀</b> · {{ shop.meal_review }}</p>
+      {% elif shop.review_status=='done' %}<p><b>AI 價格複核</b> · {{ shop.budget_review }}</p>
+      {% elif shop.review_status=='failed' %}<p>AI 複核失敗 · {{ shop.review_reason }}</p>
+      {% elif shop.review_status %}<p>等待 AI 價格複核</p>{% endif %}
+      {% if shop.sort_price is not none and (min_price or max_price) %}<p class="budget-match">{% if shop.budget_items %}符合預算的{% if shop.use_delivery %}外送{% endif %}品項：{{ shop.budget_items|join('、') }}{% elif '估算' in shop.price_label %}估算區間與篩選預算有重疊{% else %}符合預算的{{ shop.price_label }}：{{ shop.budget_price }}{% endif %}</p>{% endif %}
+      {% if shop.visit_info %}<details class="delivery"><summary>到店資訊</summary><p class="preserve-lines">{{ shop.visit_info }}</p>{% if shop.visit_source_url %}<a href="{{ shop.visit_source_url }}" target="_blank" rel="noopener">到店資訊出處 ↗</a>{% endif %}</details>{% endif %}
+      <div class="menu-heading"><h3>到店菜單</h3>
+      <button type="button" class="text-button crawl-menu" data-id="{{ shop.id }}">抓取菜單與食記</button>
+</div>
+      <ul class="menu-lines">{% for item in shop.menu.splitlines() if item.strip() %}
+        <li>{% if ' NT$' in item %}{% set parts = item.rsplit(' NT$',1) %}<span>{{ parts[0] }}</span><b>NT${{ parts[1] }}</b>{% else %}{{ item }}{% endif %}</li>
+      {% else %}<li>尚未記錄餐點</li>{% endfor %}</ul>
+      {% if not shop.menu_images or not shop.has_photo or shop.sort_price is none %}
+      {% set search_terms = shop.name ~ ' ' ~ shop.address %}
+      <p class="shop-tools"><a class="text-button" target="_blank" rel="noopener" href="https://www.google.com/search?udm=2&amp;q={{ (search_terms ~ ' 菜單')|urlencode }}">Google 圖片找菜單 ↗</a>
+      <a class="text-button" target="_blank" rel="noopener" href="https://www.google.com/search?q={{ (search_terms ~ ' 內用 食記 價格')|urlencode }}">搜尋到店食記 ↗</a></p>
+      {% endif %}
+      {% if shop.delivery_menu or shop.delivery_price or shop.delivery_source or shop.delivery_source_url or shop.delivery_rating is not none %}
+      <details class="delivery"><summary><span class="delivery-price">外送價格與菜單</span></summary>
+        <small class="price-note">{{ delivery_note }}</small>
+        {% if shop.delivery_price %}<p>{{ shop.delivery_price }}</p>{% endif %}
+        <p class="preserve-lines">{{ shop.delivery_menu }}</p>
+        {% if shop.delivery_rating is not none %}<p>★ {{ shop.delivery_rating }} / 5 · {{ shop.delivery_rating_source }}</p>{% endif %}
+        <small>{% if shop.delivery_source_url %}<a href="{{ shop.delivery_source_url }}" target="_blank" rel="noopener">{{ shop.delivery_source or '外送來源' }} ↗</a>{% else %}{{ shop.delivery_source }}{% endif %} {{ shop.delivery_checked }}</small>
+      </details>{% endif %}
+    <div class="shop-source"><span>{% if shop.source_url %}<a href="{{ shop.source_url }}" target="_blank" rel="noopener">{{ shop.source }} ↗</a>{% else %}{{ shop.source }}{% endif %}</span><time datetime="{{ shop.checked }}">查核 {{ shop.checked }}</time><button class="text-button edit" data-id="{{ shop.id }}" aria-label="編輯 {{ shop.name }}">編輯店家</button></div>
+    </details>
+  </div>
+</article>
