@@ -11,7 +11,7 @@ FastAPI, Jinja2, plain JavaScript and SQLite. Runs on your own machine.
 
 ![Drawing the area to search on a map](docs/area-map.png)
 
-Both screenshots are demo mode: the shops, ratings and area are made up.
+Both screenshots are demo mode: the shops and ratings are made up, and the map shows the default example area in Taichung.
 
 ## The AI part
 
