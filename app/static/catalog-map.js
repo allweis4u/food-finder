@@ -8,7 +8,7 @@
   function popup(shop) {
     const box = document.createElement('div'), title = document.createElement('strong');
     const address = document.createElement('p'), price = document.createElement('p'), link = document.createElement('a');
-    box.className = 'catalog-map-popup'; title.textContent = shop.name;
+    box.className = 'catalog-map-popup'; title.textContent = shop.name; title.dataset.content = address.dataset.content = '';
     address.textContent = shop.address;
     box.append(title);
     if (office) {
@@ -86,7 +86,7 @@
   if (!key) { streetMap(); return; }
   const script = document.createElement('script');
   script.src = 'https://maps.googleapis.com/maps/api/js?'+new URLSearchParams({
-    key,loading:'async',libraries:'marker',language:'zh-TW',callback:'initCatalogMap'
+    key,loading:'async',libraries:'marker',language:I18n.locale,callback:'initCatalogMap'
   });
   script.onerror = streetMap; document.head.appendChild(script);
 })();

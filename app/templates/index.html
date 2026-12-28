@@ -26,7 +26,7 @@
       <input type="file" id="importFile" accept=".json,.geojson" hidden>
       <button class="button" id="import">匯入範圍</button>
     </div></div>
-    <div><strong id="officeName">{% if config.office %}中心點 · {{ config.office.address }}{% if config.office.approximate %}（位置約略）{% endif %}{% else %}尚未設定中心點{% endif %}</strong> <button type="button" class="button small" id="editOffice">設定中心點</button></div>
+    <div><strong id="officeName">{% if config.office %}中心點 · <span data-content>{{ config.office.address }}</span>{% if config.office.approximate %}（位置約略）{% endif %}{% else %}尚未設定中心點{% endif %}</strong> <button type="button" class="button small" id="editOffice">設定中心點</button></div>
     <form id="officeForm" hidden>
       <label>中心點地址 <input id="officeAddress" maxlength="180" required aria-describedby="officeHint" value="{{ config.office.address if config.office else '' }}"></label>
       <p id="officeHint">輸入地址後，在下方地圖點一下要設為中心點的位置，才能儲存位置。</p>

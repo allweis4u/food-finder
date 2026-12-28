@@ -12,15 +12,18 @@ FastAPI, Jinja2, plain JavaScript and SQLite. Runs on your own machine.
 
 ![Asking for noodles under NT$150 within 300 metres: the lookups it made, its answer and two shops](docs/assistant.png)
 
-![Shops found in the area, sorted by rating and number of reviews](docs/results.png)
+![Shops found in the area, sorted by rating and number of reviews](docs/results-en.png)
 
-![Drawing the area to search on a map](docs/area-map.png)
+![Drawing the area to search on a map](docs/area-map-en.png)
 
 All screenshots use made-up shops and ratings. The map shows the default example area in Taichung.
 
+The interface comes in English and Traditional Chinese. It follows your browser, and the EN/中文 button switches
+it. Shop names, addresses and menus stay as they are. Terms are kept consistent by [docs/glossary.md](docs/glossary.md).
+
 ## The assistant
 
-Ask at `/ask`, for example "noodles under 150 within 300 metres", and follow up with "what else is
+Ask at `/ask` in English or Chinese and it answers in the same language, for example "noodles under 150 within 300 metres", and follow up with "what else is
 on that menu?". The model decides which lookups to make, and whether to loosen them and try again.
 Code decides what reaches the screen:
 
@@ -48,6 +51,9 @@ question queue, the answer checks and the evaluation are in this repo.
 |---|---|---|---|
 | Claude Sonnet 5.6 (default) | 17/17 | 18/18 | 6 s |
 | Claude Haiku 5.5 | 15/16 | 18/18 | 5-6 s |
+
+After the prompt was changed to answer in the language of the question, Sonnet was run again on
+2026-12-28: 17/17 and 18/18, median 7 s. All 35 questions are in Chinese, so English is not measured.
 
 A perfect score on a small set written by one author shows the basics work, not that every answer
 will be good. Only shop ids and prices are checked; opinions such as "a bit special" are the

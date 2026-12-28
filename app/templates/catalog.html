@@ -24,7 +24,7 @@
     <input type="hidden" name="view" value="{{ view }}">
     <fieldset class="filter-find"><legend>找店家</legend>
       <label class="filter-query">關鍵字<input name="q" value="{{ q }}" type="search" placeholder="店名、地址或餐點"></label>
-    <label>區域<select name="area_id"><option value="0">全部區域</option>{% for a in areas %}<option value="{{ a.id }}" {% if a.id == area_id %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></label>
+    <label>區域<select name="area_id"><option value="0">全部區域</option>{% for a in areas %}<option data-content value="{{ a.id }}" {% if a.id == area_id %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></label>
     <label>午餐時段<select name="lunch">{% for k,v in [('possible','午餐候選（含時段待確認）'),('known','只看有午間營業紀錄'),('all','全部時段')] %}<option value="{{ k }}" {% if lunch==k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     </fieldset>
     <fieldset class="budget-control"><legend>午餐預算</legend>
@@ -61,7 +61,7 @@
     <label for="mapShop">依目前排序選店</label>
     <select id="mapShop"><option value="">在地圖上查看店家</option>{% for s in markers %}<option value="{{ s.id }}">{{ s.name }}{% if s.sort_price is not none %} · {{ s.price_label }} {{ s.price_display }}{% endif %}</option>{% endfor %}</select>
     <template id="mapDistance">{{ distance_indicator('unknown','') }}</template>
-    {% if office %}<p>中心點 · {{ office.address }}{% if office.approximate %}（位置約略）{% endif %} <button class="button" id="centerOffice">回到中心點</button> <a href="/explore#areas">設定中心點</a></p>{% endif %}
+    {% if office %}<p>中心點 · <span data-content>{{ office.address }}</span>{% if office.approximate %}（位置約略）{% endif %} <button class="button" id="centerOffice">回到中心點</button> <a href="/explore#areas">設定中心點</a></p>{% endif %}
     <p id="mapProvider" role="status">正在載入底圖…</p>
     <div id="catalogMap" aria-label="已存店家地圖"></div>
     <script type="application/json" id="catalogMapData">{{ {'key':browser_key,'shops':markers,'office':office,'deliveryNote':delivery_note}|tojson }}</script>
@@ -72,7 +72,7 @@
   <table class="distance-table">
     <thead><tr><th scope="col">店家</th><th scope="col">距離</th><th scope="col">單人正餐起價</th></tr></thead>
     <tbody>{% for shop in shops %}
-      <tr><td><a href="{{ ("?" ~ request.url.include_query_params(view='list',page=page).query) }}#shop-{{ shop.id }}">{{ shop.name }}</a></td>
+      <tr><td><a href="{{ ("?" ~ request.url.include_query_params(view='list',page=page).query) }}#shop-{{ shop.id }}" data-content>{{ shop.name }}</a></td>
         <td>{{ distance_indicator(shop.distance_band,shop.distance_label) }}</td>
         <td>{% if shop.sort_price is not none %}{{ price_amount(shop) }}{% else %}待確認{% endif %}</td></tr>
     {% else %}<tr><td colspan="3">目前沒有符合條件的本機店家。</td></tr>{% endfor %}</tbody>

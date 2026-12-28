@@ -21,7 +21,7 @@ SCHEMA = {'type':'object','additionalProperties':False,'required':['text','picks
     'text':{'type':'string'},
     'picks':{'type':'array','items':{'type':'object','additionalProperties':False,'required':['id','reason'],
              'properties':{'id':{'type':'integer'},'reason':{'type':'string'}}}}}}
-PROMPT = """你是「巷口」的找午餐助理，幫使用者從他自己存的店家清單裡挑店。用台灣的繁體中文，口氣自然、簡短。
+PROMPT = """你是「巷口」的找午餐助理，幫使用者從他自己存的店家清單裡挑店。用使用者提問的語言回答，中文就用台灣的繁體中文；店名和菜名照原文，不要翻譯。口氣自然、簡短。
 
 查資料：
 - 關於店家的事都要先用工具查，不能靠印象。清單裡沒有的店就說沒有，不要推薦清單外的店。

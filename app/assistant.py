@@ -114,7 +114,7 @@ def summary(name, arguments, result):
         if a.get('min_rating') is not None: parts.append(f"{a['min_rating']} 分以上")
         if a.get('lunch')=='known': parts.append('確定中午有開')
         if a.get('everywhere'): parts.append('包含區域外')
-        return f"找店：{'，'.join(parts) or '全部店家'} → {result['total']} 家"
+        return f"找店：{' · '.join(parts) or '全部店家'} → {result['total']} 家"
     if name=='get_shop':
         return f"看「{result['name']}」的完整資料"
     return '看清單有哪些資料'

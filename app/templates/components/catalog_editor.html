@@ -6,7 +6,7 @@
         <h3>店家資料</h3>
         <div class="entry-fields">
           <label>店名<input name="name" maxlength="150" required autofocus></label>
-          <label>收藏區域<select name="area_id"><option value="">未分類</option>{% for a in areas %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
+          <label>收藏區域<select name="area_id"><option value="">未分類</option>{% for a in areas %}<option data-content value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
           <label class="entry-wide">地址<input name="address" maxlength="250"></label>
           <label>午間營業紀錄<select name="lunch_service"><option value="">待確認</option><option value="yes">有午間營業紀錄</option><option value="no">午間未營業</option></select></label>
           <label>營業狀態<select name="business_status"><option value="">未標記歇業</option><option value="closed">已歇業（從清單隱藏）</option></select></label>

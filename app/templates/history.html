@@ -14,7 +14,7 @@
       {% for m in months %}<option value="{{ m }}" {% if month==m %}selected{% endif %}>{{ m }}{{ ' · 本月' if m==current else '' }}</option>{% endfor %}
     </select></label>
     <label>工作 <select name="kind" onchange="this.form.submit()"><option value="">全部工作</option>
-      {% for k in kinds %}<option {% if kind==k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+      {% for k in kinds %}<option value="{{ k }}" {% if kind==k %}selected{% endif %}>{{ k }}</option>{% endfor %}
     </select></label>
     <noscript><button>套用</button></noscript>
   </form>
@@ -41,7 +41,7 @@
             {% if run.missing or run.failed %}<p>未確認菜單 {{ run.missing }} 家 · 來源讀取失敗 {{ run.failed }} 家</p>{% endif %}
             {% if run.note or run.tasks %}<p>AI 補查：{{ run.note }} {% for key,label in [('pending','等待'),('running','執行中'),('saved','已補'),('empty','查無證據'),('skipped','跳過'),('failed','失敗')] %}{% if run.tasks.get(key) %}{{ label }} {{ run.tasks[key] }} 家　{% endif %}{% endfor %}</p>{% endif %}
             {% for note in run.notes %}<p>{{ note }}</p>{% endfor %}
-            {% if run.shops %}<h3>存下 {{ run.shops|length }} 家</h3><p>{{ run.shops | join('、') }}</p>{% endif %}
+            {% if run.shops %}<h3>存下 {{ run.shops|length }} 家</h3><p data-content>{{ run.shops | join('、') }}</p>{% endif %}
           </dialog></td>
       </tr>
     {% else %}<tr><td colspan="8">沒有符合的紀錄。</td></tr>{% endfor %}
@@ -53,7 +53,7 @@
   </script>
   {% else %}
   {% macro shops(rows) %}
-    <ul class="shop-status">{% for shop in rows %}<li><span><b><a href="https://www.google.com/maps/search/?api=1&amp;query={{ (shop.name ~ ' ' ~ (shop.address or '台中'))|urlencode }}" target="_blank" rel="noopener">{{ shop.name }} ↗</a></b> {{ shop.note }}</span>
+    <ul class="shop-status">{% for shop in rows %}<li><span><b><a href="https://www.google.com/maps/search/?api=1&amp;query={{ (shop.name ~ ' ' ~ (shop.address or '台中'))|urlencode }}" target="_blank" rel="noopener" data-content>{{ shop.name }} ↗</a></b> {{ shop.note }}</span>
       <button class="button" data-shop="{{ shop.id }}" data-status="{{ '' if shop.state=='closed' else 'closed' }}">{{ '恢復顯示' if shop.state=='closed' else '標為歇業' }}</button></li>{% endfor %}</ul>
   {% endmacro %}
   {% if weekly.suspect %}

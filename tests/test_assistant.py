@@ -86,7 +86,7 @@ def test_answer_is_checked_against_what_was_looked_up(client):
     assert answer(text='乙店的麵 50 元，在 150 元以內。',picks=[dict(id=cheap,reason='陽春麵 NT$50')])['ok']
     done=client.get('/api/ask/'+key).json()
     assert done['status']=='done' and done['shops'][0]['price']==50 and done['shops'][0]['reason']=='陽春麵 NT$50'
-    assert done['steps'][0]=='找店：麵，150 元以內 → 1 家'
+    assert done['steps'][0]=='找店：麵 · 150 元以內 → 1 家'
     assert client.post(f'/api/ask-worker/{key}/answer',json=dict(token=job['token'],text='再一次')).status_code==409
 
 

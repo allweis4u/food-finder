@@ -21,12 +21,12 @@ function setupBudgetSlider() {
     const ceiling = Number(handles[0].max);
     handles.forEach((handle,i) => {
       handle.value = fields[i].value || (i ? ceiling : 0);
-      handle.setAttribute('aria-valuetext', fields[i].value ? fields[i].value + ' 元' : '不限');
+      handle.setAttribute('aria-valuetext', fields[i].value ? fields[i].value + ' 元' : I18n.t('不限'));
     });
     const [low,high] = handles.map(h => Number(h.value));
     slider.style.setProperty('--low', low / ceiling * 100 + '%');
     slider.style.setProperty('--high', Math.max(low,high) / ceiling * 100 + '%');
-    fields[1].setCustomValidity(fields[0].value && fields[1].value && Number(fields[0].value) > Number(fields[1].value) ? '最高價須大於或等於最低價' : '');
+    fields[1].setCustomValidity(fields[0].value && fields[1].value && Number(fields[0].value) > Number(fields[1].value) ? I18n.t('最高價須大於或等於最低價') : '');
   }
   function setBound(i,value) {
     const other = Number(handles[1-i].value);
@@ -226,7 +226,7 @@ async function showSource(version) {
     const latest = source.versions[0].version;
     const selected = version ? Number(version) : latest;
     versionSelect.replaceChildren(...source.versions.map(v => new Option(
-      (v.version === latest ? '最新 · ' : '')+'第 '+v.version+' 版 · '+new Date(v.saved_at).toLocaleString('zh-TW'),
+      (v.version === latest ? '最新 · ' : '')+'第 '+v.version+' 版 · '+new Date(v.saved_at).toLocaleString(I18n.locale),
       v.version, false, v.version === selected)));
     fields.replaceChildren();
     for (const [key,label] of Object.entries({...fieldLabels, menu_images:'到店菜單照片',photo:'店家照片'})) {
@@ -234,6 +234,7 @@ async function showSource(version) {
       const custom = selected === latest && source.overrides.includes(key);
       dt.textContent = label + (custom ? (source.pending.includes(key) ? '（來源有更新）' : '（已自訂）') : '');
       let value = source.data[key];
+      if (['name','address','price','menu','visit_info','meal_review','solo_items','delivery_price','delivery_menu','area_id'].includes(key)) dd.dataset.content = '';
       if (key === 'business_status') value = value === 'closed' ? '已歇業' : '未標記歇業';
       if (key === 'area_id') value = [...form.elements.area_id.options].find(o=>o.value===String(value))?.textContent;
       dd.textContent = key === 'photo' ? (source.has_photo ? '有照片' : '無照片') : (value || value === 0 ? value : '—');

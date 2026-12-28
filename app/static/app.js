@@ -29,7 +29,7 @@ function priceLabel(p) {
   const format = money => {
     if (!money?.currencyCode) return '';
     const amount = Number(money.units ?? 0) + Number(money.nanos ?? 0) / 1e9;
-    return new Intl.NumberFormat('zh-TW', {style:'currency', currency:money.currencyCode, currencyDisplay:'code', maximumFractionDigits:2}).format(amount);
+    return new Intl.NumberFormat(I18n.locale, {style:'currency', currency:money.currencyCode, currencyDisplay:'code', maximumFractionDigits:2}).format(amount);
   };
   const low = format(p.price_range?.startPrice);
   const high = format(p.price_range?.endPrice);

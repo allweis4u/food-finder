@@ -27,6 +27,8 @@ Copy-Item .env.example .env
 
 Linux/macOS 使用 `.venv/bin/python`。本程式使用單一工作程序的記憶體及工作鎖，**不要使用 uvicorn 多 workers 或多容器共用資料庫**。
 
+介面有繁體中文和英文，照瀏覽器的語言顯示，右上角的「EN／中文」可以切換。店名、地址和菜單是資料，維持原文；用英文問助理，它也會用英文回答。用詞統一列在 [docs/glossary.md](docs/glossary.md)。
+
 ## 問助理
 
 `/ask` 可以直接用說的找店，例如「300 公尺內有什麼 150 元以內的麵」，也能接著追問。先在自己的電腦開啟助理（要裝好並登入 [Claude Code](https://code.claude.com/docs/zh-TW/overview)），視窗關掉就停：
@@ -161,4 +163,4 @@ Compose 使用命名 volume 保存資料，只對本機開放 8002 埠。可不�
 - `app/geo.py`：台灣鄰里尺度投影、多邊形、六角格與細分。
 - `app/store.py`：SQLite 交易、ID、區域、用量。
 - `app/main.py`：本機 API、輸入驗證與網頁路由。
-- `app/templates/`、`app/static/`：響應式繁體中文介面。
+- `app/templates/`、`app/static/`：響應式介面，中文寫在原始碼裡，英文對照在 `i18n.en.js`。
