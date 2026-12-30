@@ -59,6 +59,13 @@ def bare(name):
     return re.sub(r'[\W_]','',normalized(name))
 
 
+def titles(name):
+    """標題裡可以接受的店名。食記很少把「示範店」寫進標題，是不是這間分店由門牌決定。"""
+    first = re.split(r'\s*/\s*',name)[0]
+    short = re.sub(r'\s+\S*(?:店|門市)$','',first)
+    return [n for n in dict.fromkeys(bare(x) for x in (name,first,short)) if n==bare(name) or len(n)>1]
+
+
 def sections(text):
     # 「示範路二段」和「示範路2段」都有人寫。只換「段」前面那個字，路名裡的數字不動。
     return re.sub(r'[一二三四五六七八九](?=段)',lambda m: m[0].translate(DIGITS),text)
@@ -71,7 +78,7 @@ def branch(soup, target):
     同一條路上的另一間分店不能混進來。
     """
     title = normalized(soup.title.get_text() if soup.title else '')
-    if not bare(target['name']) or bare(target['name']) not in bare(title) or re.search(r'懶人包|精選|盤點|\d+家',title):
+    if not bare(target['name']) or not any(n in bare(title) for n in titles(target['name'])) or re.search(r'懶人包|精選|盤點|\d+家',title):
         return None
     address = sections(re.sub(r'^\d{3,6}','',normalized(target['address'])))
     found = re.match(r'(?:(.{2})[市縣])?(?:.{1,3}?[區鄉鎮市])?(?:.{1,3}?里)?(?:\d+鄰)?(.+?[路街段巷弄])(\d+(?:[之-]\d+)?)(?:[、,~]\d+)*號',address)
@@ -83,7 +90,7 @@ def branch(soup, target):
     if city and city not in flat:
         return None
     # 門牌後面不能再接數字或「之」：1 號不是 13 號，也不是 1 之 2 號。
-    if not re.search(re.escape(road)+re.escape(number).replace('之','[之-]')+r'(?:[、,~]\d+)*號(?!之)',flat):
+    if not re.search(re.escape(road)+'[之-]'.join(re.split('[之-]',number))+r'(?:[、,~]\d+)*號(?!之)',flat):
         return None
     return text
 
@@ -110,19 +117,34 @@ def coordinates(soup,target,url):
 ERRORS = (OSError,ValueError,httpx.HTTPError,httpx.InvalidURL,Image.DecompressionBombError)
 
 
-PICTURES = 6          # 每頁最多給 AI 看幾張
+PICTURES = 10         # 每頁最多給 AI 看幾張
+ALL_PICTURES = 24     # 一家店加起來最多幾張
 SMALL = 900           # 給 AI 挑的縮圖邊長；存檔用的是另一份較大的
 
 
-async def gallery(client,soup,url,page):
-    """把內文的大圖抓下來給 AI 看著挑。以前要它憑網址猜哪張是菜單，猜不中就沒有圖。"""
-    links = []
+def picture_links(soup,url):
+    """內文的大圖，最可能是菜單的排最前面，其餘從頭到尾平均取。
+
+    食記常有四、五十張圖，菜單多半在中間；只拿前幾張會一直漏掉。
+    """
+    hot,rest = [],[]
     for img in soup.select('img'):
         src = next((img.get(k) for k in ('data-src','data-lazy-src','data-original','src') if img.get(k)),'')
         src = urljoin(url,src)
-        if (allowed(src) and src not in links and not re.search(r'logo|icon|avatar|banner|sprite|\.(svg|gif)(\?|$)',src,re.I)
-                and not (str(img.get('width','')).isdigit() and int(img['width'])<200)):
-            links.append(src)
+        if (not allowed(src) or src in hot or src in rest or re.search(r'logo|icon|avatar|banner|sprite|\.(svg|gif)(\?|$)',src,re.I)
+                or str(img.get('width','')).isdigit() and int(img['width'])<200):
+            continue
+        figure = img.find_parent('figure')
+        hint = ' '.join([str(img.get('alt','')),str(img.get('title','')),src.rsplit('/',1)[-1],figure.get_text() if figure else ''])
+        (hot if re.search(r'菜單|價目|menu',hint,re.I) else rest).append(src)
+    hot = hot[:PICTURES//2]
+    want = PICTURES*2-len(hot)
+    step = max(1,len(rest)/want)
+    return hot+[rest[int(i*step)] for i in range(min(want,len(rest)))]
+
+
+async def gallery(client,soup,url,page,limit):
+    """把內文的大圖抓下來給 AI 看著挑。以前要它憑網址猜哪張是菜單，猜不中就沒有圖。"""
     async def load(src):
         try:
             raw,final = await crawler.public_get(client,src,12_000_000)
@@ -133,51 +155,73 @@ async def gallery(client,soup,url,page):
             return large,small
         except ERRORS:
             return None
-    # 前面幾張常是版面圖，多抓一些再取前幾張成功的。
-    found = [x for x in await asyncio.gather(*(load(src) for src in links[:PICTURES*2])) if x and len(x[1])>24_000]
-    page['pictures'],page['images'] = [x[0] for x in found[:PICTURES]],[x[1] for x in found[:PICTURES]]
+    # 有些是版面圖或抓不到，多抓一些再取前幾張成功的。
+    found = [x for x in await asyncio.gather(*(load(src) for src in picture_links(soup,url))) if x and len(x[1])>24_000]
+    page['pictures'],page['images'] = [x[0] for x in found[:limit]],[x[1] for x in found[:limit]]
 
 
-async def collect(sources,target,pages):
+def body_text(soup):
+    """給 AI 讀的內文。選單和頁尾常佔掉前幾千字，真正的菜單反而被截掉。"""
+    for tag in soup.select('script,style,nav,header,footer,noscript,form'):
+        tag.decompose()
+    return soup.get_text(' ',strip=True)[:9000]
+
+
+async def collect(sources,target,pages,report=None):
+    """打開每個網址，只留下確定是這家店的。report 記下其他的為什麼不能用。"""
+    report = {} if report is None else report
+    def reject(why):
+        report[why] = report.get(why,0)+1
     async with httpx.AsyncClient(trust_env=False,timeout=8,headers={'User-Agent':'FoodFinder/1.0'}) as client:
-        for source in sources:
+        async def read(source):
+            if not allowed(source.url):
+                return reject('不能用的網站')
             try:
-                if not allowed(source.url) or any(p['url']==source.url for p in pages):
-                    continue
                 raw,url = await crawler.public_get(client,source.url,3_000_000)
-                if not allowed(url):
-                    continue
-                soup = BeautifulSoup(raw,'html.parser')
-                text = branch(soup,target)
-                if not text:
-                    continue
-                delivery = bool(re.search(r'ubereats\.|foodpanda\.',urlsplit(url).hostname or ''))
-                if not delivery and re.search(r'外送價|外送菜單|平台價格',text):
-                    continue
-                page = dict(url=url,text=text[:6500],delivery=delivery,location=coordinates(soup,target,url))
-                pages.append(page)
-                if delivery:
-                    continue
-                embedded = {urljoin(url,img.get(k,'')) for img in soup.select('img') for k in ('src','data-src','data-lazy-src') if img.get(k)}
-                for field in ('menu','venue'):
-                    if field not in target['needs'] or any(p.get(field) for p in pages):
-                        continue
-                    try:
-                        src = getattr(source,field)
-                        if src not in embedded or not allowed(src):
-                            continue
-                        raw,final = await crawler.public_get(client,src,12_000_000)
-                        if not allowed(final):
-                            continue
-                        image = await asyncio.to_thread(crawler.jpeg_image,raw,1800 if field=='menu' else 840)
-                        if len(image)<=(2_400_000 if field=='menu' else 800_000):
-                            page[field] = image
-                    except ERRORS:
-                        continue
-                if {'menu','venue'} & set(target['needs']):
-                    await gallery(client,soup,url,page)
             except ERRORS:
+                return reject('網頁打不開')
+            if not allowed(url):
+                return reject('不能用的網站')
+            soup = BeautifulSoup(raw,'html.parser')
+            text = branch(soup,target)
+            if not text:
+                return reject('店名或門牌對不上')
+            delivery = bool(re.search(r'ubereats\.|foodpanda\.',urlsplit(url).hostname or ''))
+            if not delivery and re.search(r'外送價|外送菜單|平台價格',text):
+                return reject('只有外送價')
+            return source,soup,url,delivery
+        known = {p['url'] for p in pages}
+        sources = [s for s in {s.url:s for s in sources}.values() if s.url not in known]
+        for opened in await asyncio.gather(*(read(s) for s in sources)):
+            if not opened:
                 continue
+            source,soup,url,delivery = opened
+            if any(p['url']==url for p in pages):
+                continue
+            page = dict(url=url,delivery=delivery,location=coordinates(soup,target,url))
+            page['text'] = body_text(soup)
+            pages.append(page)
+            if delivery:
+                continue
+            embedded = {urljoin(url,img.get(k,'')) for img in soup.select('img') for k in ('src','data-src','data-lazy-src') if img.get(k)}
+            for field in ('menu','venue'):
+                if field not in target['needs'] or any(p.get(field) for p in pages):
+                    continue
+                try:
+                    src = getattr(source,field)
+                    if src not in embedded or not allowed(src):
+                        continue
+                    raw,final = await crawler.public_get(client,src,12_000_000)
+                    if not allowed(final):
+                        continue
+                    image = await asyncio.to_thread(crawler.jpeg_image,raw,1800 if field=='menu' else 840)
+                    if len(image)<=(2_400_000 if field=='menu' else 800_000):
+                        page[field] = image
+                except ERRORS:
+                    continue
+            limit = min(PICTURES,ALL_PICTURES-sum(len(p.get('images') or []) for p in pages))
+            if limit>0 and {'menu','venue','price'} & set(target['needs']):
+                await gallery(client,soup,url,page,limit)
     return pages
 
 

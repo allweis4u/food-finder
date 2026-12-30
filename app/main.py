@@ -181,7 +181,7 @@ def create_app(settings=None):
                 run['tasks']=dict(db.execute('SELECT status,count(*) FROM ai_tasks WHERE run_id=? GROUP BY status',rid))
                 note=db.execute('SELECT note FROM ai_summary WHERE run_id=?',rid).fetchone()
                 run['note']=note[0] if note else ''
-                run['notes']=[r[0] for r in db.execute("SELECT DISTINCT note FROM ai_tasks WHERE run_id=? AND note!=''",rid)]
+                run['notes']=[r[0] for r in db.execute("SELECT DISTINCT note FROM ai_tasks WHERE run_id=? AND note!='' AND status NOT IN ('empty','saved')",rid)]
         return templates.TemplateResponse(request=request,name='history.html',context=dict(
             runs=runs,tab=tab,kind=kind,kinds=kinds,page=page,pages=pages,review=review,review_counts=review_counts,months=months,
             month=month,current=current,weekly=weekly.summary(),weekly_on=settings.weekly_update and not settings.demo,calls=calls,ai=ai,totals=totals,saved=saved))

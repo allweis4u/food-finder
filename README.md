@@ -67,15 +67,21 @@ Lunch prices are mostly in photos of menus and in blog posts, so a crawler alone
 A language model can read both, but it can also misread a digit or pick the wrong branch.
 The model therefore only proposes, and ordinary code decides what gets saved:
 
-1. **Search.** The model returns up to five source URLs for one shop, in a fixed JSON schema.
+1. **Search.** The model returns up to eight source URLs for one shop, in a fixed JSON schema.
 2. **Fetch.** The app downloads those pages itself. A page is dropped unless its title carries
-   the shop's name and its text carries the same city, road and door number.
+   the shop's name and its text carries the same city, road and door number. Each shop keeps
+   a note of why pages were dropped.
 3. **Read.** The model gets the fetched text and images, with web search and shell tools
    turned off, and returns dish names, prices and which page each came from.
 4. **Check.** For prices read from text, the dish and its price must appear together on that
    page. Prices read from a photo are tied to that menu image, so a person can compare them.
 5. **Keep the history.** Accepted data is stored as a new version with its source link. Manual
    edits always win over crawled or AI data.
+
+New shops from OpenStreetMap often have coordinates but no address, so nothing can be checked
+against them. For those the app looks for a door number first. It is accepted only when it sits on a
+road within 45 metres (or the road of a shop next door), in a matching district, and fits the numbers
+already known on that road. That last check is what catches another branch further down the same road.
 
 Web pages are treated as untrusted input throughout. If the model is offline, not signed in or
 fails, the crawler's results are kept and the shop is simply left without a price.
@@ -92,6 +98,7 @@ Where to look:
 | `evals/` | Made-up shops, questions and the scoring script |
 | `price_review_worker.py` | Prompts, schemas and the calls to the model |
 | `app/evidence.py` | Fetching sources and checking the model's answers against them |
+| `app/doorplate.py` | Finding a missing door number and checking it against the neighbours |
 | `app/enrich.py`, `app/price_review.py` | Task queue, batch limits and failure handling |
 | `app/scanner.py`, `app/geo.py` | Covering a drawn area with search circles, resumable |
 

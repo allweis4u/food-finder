@@ -61,9 +61,9 @@ def test_only_confirmed_match_is_hidden_and_manual_choice_wins(job):
 
 
 def test_same_doorplate_allows_a_shifted_pin():
-    place = dict(name='50嵐 水湳店',address='406台灣臺中市西屯區大福里中清路二段225號',lat=24.1567,lng=120.665)
-    assert module.same_shop('50嵐',(24.155,120.665),place,'40754臺中市西屯區中清路二段225號')
-    assert not module.same_shop('50嵐',(24.155,120.665),place,'40754臺中市西屯區中清路二段227號')
+    place = dict(name='50嵐 示範店',address='400台灣臺中市中區範例里示範路二段225號',lat=24.1567,lng=120.665)
+    assert module.same_shop('50嵐',(24.155,120.665),place,'40001臺中市中區示範路二段225號')
+    assert not module.same_shop('50嵐',(24.155,120.665),place,'40001臺中市中區示範路二段227號')
     assert not module.same_shop('50嵐',(24.155,120.665),place)
 
 
