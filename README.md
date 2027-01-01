@@ -4,11 +4,14 @@
 
 [繁體中文](README.zh-TW.md)
 
-A local web app for deciding where to eat near work in Taiwan. It keeps its own list of shops,
-menus and prices, uses an AI step to fill in what the crawler could not find, and has an assistant you can ask
-in plain language.
+Ask "noodles under 150 within 300 metres" and get shops you can trust: the model decides what to look up,
+and ordinary code checks the answer before you see it.
 
-FastAPI, Jinja2, plain JavaScript and SQLite. Runs on your own machine.
+- **Agent with limits.** Three read-only tools, also available over MCP. The model has no web, file or shell access.
+- **Checked answers.** A shop it never looked up, or a price not in the data, sends the answer back. If it fails twice, the text is withheld.
+- **Measured.** 35 questions scored by fixed rules; 18 were held out, and all 18 passed on the first run. [Results and caveats](#evaluation).
+
+A local web app for finding lunch near work in Taiwan, built with Python, FastAPI, SQLite and plain JavaScript.
 
 ![Asking for noodles under NT$150 within 300 metres: the lookups it made, its answer and two shops](docs/assistant.png)
 
@@ -20,6 +23,20 @@ All screenshots use made-up shops and ratings. The map shows the default example
 
 The interface comes in English and Traditional Chinese. It follows your browser, and the EN/中文 button switches
 it. Shop names, addresses and menus stay as they are. Terms are kept consistent by [docs/glossary.md](docs/glossary.md).
+
+## How an answer is made
+
+```mermaid
+flowchart TD
+    Q[Question] --> M[Model chooses a lookup]
+    M -->|search_shops, get_shop, catalog_overview| S[Site runs the tool and records the result]
+    S --> M
+    M --> A[Draft answer]
+    A --> C{Every shop and price<br>in the recorded results?}
+    C -->|Yes| OK[Show the text, with cards built from the database]
+    C -->|No, first time| M
+    C -->|No, again| D[Hide the text, show stored shop data only]
+```
 
 ## The assistant
 
